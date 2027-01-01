@@ -1,0 +1,2089 @@
+<!doctype html>
+<html lang="es" data-tema="sistema">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101a17" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eff1e8" media="(prefers-color-scheme: light)">
+  <title>SmartHuerta · Gemelo digital</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+  <style>
+    :root{color-scheme:dark;--glass:#0f1a17c4;--solido:#14211df5;--border:#ffffff24;--mute:#a9beb2;--text:#f4f6ed;--accent:#cafa80;--on:#162419;--cian:#5ff4dc;--alerta:#f5ad48;--campo:#ffffff12;
+      --mt:max(12px,env(safe-area-inset-top));--mr:max(12px,env(safe-area-inset-right));--mb:max(12px,env(safe-area-inset-bottom));--ml:max(12px,env(safe-area-inset-left));--linea:150px}
+    :root[data-tema=claro]{color-scheme:light;--glass:#f8f9f1cc;--solido:#fbfcf6f7;--border:#28352e2e;--mute:#4d6358;--text:#132820;--accent:#c4ef8c;--on:#142b1f;--cian:#0b8f80;--alerta:#a8650b;--campo:#13282010}
+    @media(prefers-color-scheme:light){:root[data-tema=sistema]{color-scheme:light;--glass:#f8f9f1cc;--solido:#fbfcf6f7;--border:#28352e2e;--mute:#4d6358;--text:#132820;--accent:#c4ef8c;--on:#142b1f;--cian:#0b8f80;--alerta:#a8650b;--campo:#13282010}}
+    *{box-sizing:border-box}
+    [hidden]{display:none!important}
+    html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+    body{background:#252c23;color:var(--text);font:500 14px/1.45 Inter,system-ui,sans-serif}
+    button,a,input,select{font:inherit;color:inherit}
+    button,a{touch-action:manipulation}
+    button{cursor:pointer;user-select:none;-webkit-user-select:none}
+    a{color:var(--cian)}
+    :focus-visible{outline:2px solid #35bda3;outline-offset:2px}
+    .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+    /* El 3D ocupa toda la ventana; los controles flotan encima sin marcos ni títulos. */
+    .visor{position:fixed;inset:0;overflow:hidden;isolation:isolate;background:#252c23}
+    .lienzo,.lienzo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+    .lienzo canvas{touch-action:none}
+    .lienzo canvas:focus-visible{outline-offset:-4px}
+    .velo{position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,#0d181b52,transparent 22%,transparent 78%,#11211c52);transition:background .5s}
+    .visor[data-circuito=true] .velo{background:radial-gradient(ellipse 70% 65% at 50% 48%,transparent 35%,#03090bb8 100%)}
+    .cristal{position:absolute;z-index:2;border:1px solid var(--border);background:var(--glass);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);border-radius:14px;box-shadow:0 10px 30px #050c0830}
+    .boton,.chips button,.vistas button,.herramientas button{border:1px solid var(--border);border-radius:9px;background:transparent;min-height:40px;padding:6px 11px;white-space:nowrap;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+    button[aria-pressed=true],[role=tab][aria-selected=true]{color:var(--on);background:var(--accent);border-color:transparent;font-weight:700}
+    button:active{opacity:.72}
+    button:disabled{opacity:.45;cursor:default}
+    @media(hover:hover) and (pointer:fine){button:not(:disabled):hover{border-color:#39ad92}}
+    svg.i{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+    /* Telemetría */
+    .hud{top:var(--mt);left:var(--ml);width:258px;max-height:calc(100dvh - var(--mt) - var(--mb) - var(--linea) - 150px);overflow:auto}
+    .hud summary{list-style:none;display:flex;align-items:center;gap:8px;padding:9px 12px;min-height:44px;cursor:pointer}
+    .hud summary::-webkit-details-marker{display:none}
+    .hud summary strong{font-size:.88rem}
+    .hud summary .resumen{font-size:.72rem;color:var(--mute);margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .hud[open] summary .resumen{display:none}
+    .hud[open] summary{padding-bottom:4px}
+    .cuerpo{padding:0 12px 12px}
+    .estado{font-size:.6rem;letter-spacing:.06em;color:var(--on);background:var(--accent);padding:2px 6px;border-radius:4px;font-weight:700}
+    .estado[data-origen=esp32]{background:var(--cian)}
+    .datos{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:8px 0}
+    .datos div{padding:6px 7px;border-radius:8px;border:1px solid var(--border)}
+    .datos dt,.secundario,.nota{color:var(--mute);font-size:.7rem}
+    .datos dd{margin:1px 0 0;font-weight:700;font-size:.95rem;font-variant-numeric:tabular-nums}
+    .datos div[data-alerta=true]{border-color:var(--alerta)}
+    .datos div[data-alerta=true] dd{color:var(--alerta)}
+    .riego{display:flex;justify-content:space-between;align-items:center;gap:8px;padding-top:7px;border-top:1px solid var(--border)}
+    .riego output{font-size:.76rem;font-weight:700;text-align:right}
+    .sensores{margin-top:8px;display:flex;gap:6px}
+    .sensores button{flex:1;background:transparent;border:1px solid var(--border);border-radius:7px;padding:6px 4px;min-height:36px;font-size:.72rem}
+    /* Herramientas y cajón */
+    .herramientas{top:var(--mt);right:var(--mr);display:flex;gap:4px;padding:5px}
+    .herramientas button{border-color:transparent;padding:6px 10px}
+    .cajon{top:calc(var(--mt) + 62px);right:var(--mr);width:min(380px,calc(100vw - var(--ml) - var(--mr)));max-height:calc(100dvh - var(--mt) - 62px - var(--mb) - var(--linea) - 12px);overflow:auto;overscroll-behavior:contain;z-index:4;background:var(--solido);padding:0 14px 14px}
+    .cajon-cabeza{position:sticky;top:0;z-index:1;display:flex;gap:6px;align-items:center;padding:10px 0;background:var(--solido)}
+    .cajon-cabeza [role=tablist]{display:flex;gap:4px;flex:1;min-width:0}
+    .cajon-cabeza [role=tab]{flex:1;border:1px solid var(--border);background:transparent;border-radius:8px;min-height:38px;padding:4px 6px;font-size:.78rem}
+    .cerrar{border:1px solid var(--border);background:transparent;border-radius:8px;min-width:38px;min-height:38px;font-size:1.1rem}
+    .cajon h3{font-size:.8rem;margin:14px 0 6px;letter-spacing:.02em}
+    .estados{display:grid;gap:6px;margin:0}
+    .estados div{border:1px solid var(--border);border-radius:9px;padding:7px 9px}
+    .estados dt{font-size:.7rem;color:var(--mute)}
+    .estados dd{margin:0;font-weight:700}
+    .estados dd small{display:block;font-weight:500;color:var(--mute);font-size:.72rem}
+    .estados div[data-activo=true]{border-color:#39ad92}
+    .estados div[data-alerta=true]{border-color:var(--alerta)}
+    .rejilla{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+    .rejilla label{display:grid;gap:2px;font-size:.68rem;color:var(--mute)}
+    .rejilla input{width:100%;min-height:36px;border:1px solid var(--border);border-radius:7px;background:var(--campo);padding:4px 7px;color:var(--text);font-variant-numeric:tabular-nums}
+    .check{display:flex;align-items:center;gap:8px;min-height:34px;font-size:.8rem}
+    .check input{width:18px;height:18px;accent-color:#5bc49c}
+    .error{color:#ff8f80;font-size:.78rem}
+    .acciones{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+    .seleccion-cultivo{display:flex;justify-content:space-between;align-items:center;gap:8px}
+    .seleccion-cultivo select{min-height:34px;border:1px solid var(--border);border-radius:7px;background:var(--solido);padding:3px 6px}
+    .fichas-cultivo h3{font-size:.9rem}
+    .fichas{display:grid;gap:6px}
+    .ficha{border:1px solid var(--border);border-radius:9px;padding:8px}
+    .ficha h3{margin:0;font-size:.74rem;color:var(--mute)}
+    .ficha p{margin:4px 0;font-size:.74rem}
+    .ficha[data-estado=bajo],.ficha[data-estado=alto]{border-color:var(--alerta)}
+    .ficha[data-estado=en-rango]{border-color:#39ad92}
+    .goteo-cultivo,.consejos li{font-size:.76rem}
+    .consejos{padding-left:18px;margin:4px 0}
+    progress{width:100%;height:8px;accent-color:#5bc49c}
+    /* Línea de tiempo, vistas y escenarios */
+    .linea{left:50%;transform:translateX(-50%);bottom:var(--mb);width:min(820px,calc(100vw - 2 * (var(--ml) + 200px)));padding:9px 11px;display:grid;gap:7px}
+    .vistas,.chips{display:flex;gap:5px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+    .vistas::-webkit-scrollbar,.chips::-webkit-scrollbar{display:none}
+    .vistas button{flex:1 0 auto;font-size:.8rem}
+    .vistas button span{font-size:.64rem;opacity:.7;font-variant-numeric:tabular-nums}
+    .vistas #ver-circuito{border-color:#5ff4dc80}
+    .vistas #ver-circuito[aria-pressed=true]{background:var(--cian);color:#062420}
+    .reloj{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:9px;align-items:center}
+    .reloj .redondo{min-width:40px;padding:0;border-radius:50%}
+    .hora-texto{display:flex;justify-content:space-between;gap:8px;font-size:.76rem;margin-bottom:3px;min-width:0}
+    .hora-texto strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+    .hora-texto span{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:10px;border-radius:6px;margin:5px 0;background:#4d5b55;cursor:pointer;touch-action:pan-y}
+    input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#fff;border:3px solid #5bc49c;box-shadow:0 1px 6px #0007}
+    input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:3px solid #5bc49c;box-shadow:0 1px 6px #0007}
+    .chips button{min-height:34px;font-size:.74rem;padding:4px 10px;flex:none}
+    /* Minimapa y zoom */
+    .mapa{left:var(--ml);bottom:var(--mb);width:170px;padding:9px}
+    .mapa svg{display:block;width:100%;height:auto;margin:4px 0 0;color:var(--mute)}
+    .mapa figcaption{font-size:.64rem;display:flex;justify-content:space-between;color:var(--mute)}
+    .mapa figure{margin:0}
+    .zoom{position:absolute;z-index:2;right:var(--mr);bottom:var(--mb);display:flex;flex-direction:column;gap:6px}
+    .zoom button{font-size:1.15rem;font-weight:700;min-width:44px;min-height:44px;border-radius:12px}
+    .aviso{z-index:6;top:50%;left:50%;transform:translate(-50%,-50%);width:min(90%,420px);text-align:center;padding:18px;margin:0}
+    .sensor-tip{z-index:3;max-width:min(235px,75%);padding:8px 11px;font-size:.78rem;pointer-events:none;margin:0}
+    /* Etiquetas del circuito proyectadas sobre el invernadero */
+    .etiquetas{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+    .etiqueta{position:absolute;left:0;top:0;display:grid;gap:1px;padding:5px 8px;font-size:.68rem;line-height:1.25;border-radius:8px;border:1px solid #5ff4dc66;background:#06161bd9;color:#e8fffb;white-space:nowrap;transform-origin:0 100%;will-change:transform}
+    .etiqueta::before{content:"";position:absolute;left:-5px;bottom:-5px;width:9px;height:9px;border-radius:50%;background:var(--c,#5ff4dc);box-shadow:0 0 8px var(--c,#5ff4dc)}
+    .etiqueta b{font-size:.74rem;color:var(--c,#5ff4dc)}
+    .etiqueta span{opacity:.75}
+    .etiqueta em{font-style:normal;font-weight:700;font-variant-numeric:tabular-nums}
+    @media(max-width:900px){
+      .hud{width:min(258px,calc(100vw - var(--ml) - var(--mr) - 60px))}
+      .herramientas{flex-direction:column}
+      .herramientas button span{display:none}
+      .herramientas button{min-width:44px;min-height:44px;padding:0}
+      .linea{left:var(--ml);right:var(--mr);width:auto;transform:none;padding:8px}
+      .mapa{width:98px;padding:6px;bottom:calc(var(--mb) + var(--linea) + 8px)}
+      .mapa figcaption span{display:none}
+      .zoom{display:none}
+      .cajon{left:var(--ml);right:var(--mr);width:auto;top:auto;bottom:var(--mb);max-height:min(70dvh,calc(100dvh - var(--mt) - var(--mb) - 60px));border-radius:16px 16px 14px 14px;z-index:5}
+      .etiqueta{font-size:.62rem;padding:4px 6px}.etiqueta span{display:none}
+    }
+    @media(max-height:560px){
+      .herramientas{flex-direction:row}
+      .hud{max-height:calc(100dvh - var(--mt) - var(--mb) - var(--linea) - 20px)}
+      .linea{gap:5px;padding:6px 8px}
+      .vistas button,.boton{min-height:36px}
+      .chips button{min-height:32px}
+      .mapa{display:none}
+      .cajon{bottom:var(--mb);top:calc(var(--mt) + 58px);max-height:none}
+    }
+    @media(max-width:900px) and (max-height:560px){.cajon{top:var(--mt)}}
+    /* Guía de montaje y flasheo */
+    .guia{position:fixed;inset:var(--mt) var(--mr) var(--mb) var(--ml);width:auto;height:auto;max-width:none;max-height:none;margin:0;padding:0;border:1px solid var(--border);border-radius:16px;background:var(--solido);color:var(--text);overflow:hidden}
+    .guia[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+    .guia::backdrop{background:#030a08a6;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+    .guia-cabeza{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;border-bottom:1px solid var(--border)}
+    .guia-cabeza .nota{flex:1;min-width:120px}
+    .segmento{display:flex;gap:4px}
+    .guia-cuerpo{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);min-height:0}
+    .guia-lamina{min-height:0;overflow:auto;padding:10px;background:#101a17;display:flex;align-items:center;justify-content:center}
+    .guia-lamina svg{display:block;width:100%;height:100%}
+    .guia-lamina [data-capa]{transition:opacity .25s}
+    .guia-lamina[data-foco=true] [data-capa]:not(.activa){opacity:.32}
+    .guia-lamina .activa{filter:drop-shadow(0 0 5px #5ff4dc)}
+    .guia-texto{overflow:auto;overscroll-behavior:contain;padding:14px 16px;display:flex;flex-direction:column;gap:9px;border-left:1px solid var(--border)}
+    .guia-texto h2{font-size:1.05rem;margin:0}
+    .guia-instruccion{font-size:.92rem;line-height:1.55;margin:0}
+    .guia-nav{display:flex;gap:8px;margin-top:auto;padding-top:6px}
+    .guia-nav button{flex:1}
+    .guia-indice summary{cursor:pointer;font-size:.78rem;color:var(--mute);min-height:32px;display:flex;align-items:center}
+    .guia-indice ol{margin:4px 0 0;padding-left:24px;font-size:.76rem;color:var(--mute);display:grid;gap:2px}
+    .guia-indice li button{border:0;background:none;padding:3px 0;text-align:left;color:inherit;min-height:28px}
+    .guia-indice li[aria-current=step]{color:var(--text);font-weight:700}
+    .flasheo{display:grid;gap:8px;border:1px solid #5ff4dc66;border-radius:10px;padding:10px}
+    .primario{background:var(--cian);color:#062420;border-color:transparent;font-weight:700}
+    .log{max-height:150px;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;background:#0a1210;color:#bfe9d9;padding:8px;border-radius:8px;white-space:pre-wrap;margin:0}
+    .flasheo code,.flasheo pre.comandos{font:12px/1.4 ui-monospace,Consolas,monospace}
+    .flasheo pre.comandos{background:var(--campo);padding:6px 8px;border-radius:6px;white-space:pre-wrap;margin:4px 0}
+    @media(max-width:900px){
+      .guia{inset:0;border-radius:0;border:0}
+      .guia-cuerpo{grid-template-columns:1fr;grid-template-rows:minmax(170px,42%) minmax(0,1fr)}
+      .guia-texto{border-left:0;border-top:1px solid var(--border);padding:12px}
+      .guia-cabeza .nota{display:none}
+    }
+    @media(max-height:560px) and (min-width:560px){
+      .guia{inset:0;border-radius:0;border:0}
+      .guia-cuerpo{grid-template-columns:minmax(0,1.25fr) minmax(260px,1fr);grid-template-rows:none}
+      .guia-texto{border-top:0;border-left:1px solid var(--border);padding:10px 12px}
+    }
+    @media(prefers-reduced-motion:reduce){.velo{transition:none}}
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <main class="visor" id="visor" aria-label="Gemelo digital de la huerta de Ituero y Lama">
+    <div class="lienzo" id="lienzo"></div>
+    <div class="velo"></div>
+    <div class="etiquetas" id="etiquetas" hidden></div>
+    <p class="sr" id="etapa" aria-live="polite">Pueblo · vista general</p>
+
+    <details class="hud cristal" id="hud" open>
+      <summary><strong>Telemetría</strong><span class="estado" id="origen" data-origen="sim">SIMULADA</span><span class="resumen" id="hud-resumen">—</span></summary>
+      <div class="cuerpo">
+        <dl class="datos">
+          <div><dt>Temp. interior</dt><dd id="m-interior">—</dd></div>
+          <div><dt>Temp. exterior</dt><dd id="m-exterior">—</dd></div>
+          <div><dt>Humedad suelo</dt><dd id="m-suelo">—</dd></div>
+          <div><dt>Humedad aire</dt><dd id="m-aire">—</dd></div>
+          <div><dt>CO₂</dt><dd id="m-co2">—</dd></div>
+          <div><dt>Radiación</dt><dd id="m-radiacion">—</dd></div>
+          <div><dt>Viento</dt><dd id="m-viento">—</dd></div>
+          <div id="m-deposito-caja"><dt>Depósito</dt><dd id="m-deposito">—</dd></div>
+        </dl>
+        <div class="riego"><span class="secundario" id="m-solar">Solar · —</span><output id="m-riego" aria-label="Estado del riego">—</output></div>
+        <div class="riego"><span class="secundario">Ventanas cenitales</span><output id="m-ventilacion" aria-label="Estado de la ventilación">—</output></div>
+        <div class="sensores" aria-label="Inspeccionar sensores">
+          <button type="button" data-sensor="suelo" aria-pressed="false" disabled>Suelo</button>
+          <button type="button" data-sensor="temperatura" aria-pressed="false" disabled>Temperatura</button>
+        </div>
+      </div>
+    </details>
+
+    <div class="herramientas cristal" role="toolbar" aria-label="Opciones de la escena">
+      <button type="button" id="abrir-guia" aria-haspopup="dialog" aria-label="Guía de montaje y flasheo del ESP32"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9.5h0M10.5 9.5h0M14 9.5h0M17.5 9.5h0M7 14.5h0M10.5 14.5h0M14 14.5h0M17.5 14.5h0" stroke-width="2.6"/></svg><span>Montaje</span></button>
+      <button type="button" id="abrir-panel" aria-pressed="false" aria-controls="cajon" aria-label="Panel de simulación, ESP32 y cultivos"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Panel</span></button>
+      <button type="button" id="rotar" aria-pressed="false" aria-label="Rotación automática" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg><span>Rotación</span></button>
+      <button type="button" id="noche" aria-pressed="false" aria-label="Noche" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg><span>Noche</span></button>
+      <button type="button" id="tema" aria-pressed="false" aria-label="Tema claro"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Tema</span></button>
+    </div>
+
+    <aside class="cajon cristal" id="cajon" aria-label="Panel de la simulación" hidden>
+      <div class="cajon-cabeza">
+        <div role="tablist" aria-label="Secciones">
+          <button type="button" role="tab" id="t-sim" aria-controls="p-sim" aria-selected="true">Simulación</button>
+          <button type="button" role="tab" id="t-esp" aria-controls="p-esp" aria-selected="false" tabindex="-1">ESP32</button>
+          <button type="button" role="tab" id="t-cultivos" aria-controls="p-cultivos" aria-selected="false" tabindex="-1">Cultivos</button>
+        </div>
+        <button type="button" class="cerrar" id="cerrar-panel" aria-label="Cerrar el panel">×</button>
+      </div>
+      <section id="p-sim" role="tabpanel" aria-labelledby="t-sim">
+        <dl class="estados">
+          <div id="e-vent-caja"><dt>Ventilación</dt><dd><span id="e-vent">—</span><small id="e-vent-m"></small></dd></div>
+          <div id="e-riego-caja"><dt>Riego por goteo</dt><dd><span id="e-riego">—</span><small id="e-riego-m"></small></dd></div>
+          <div id="e-dep-caja"><dt>Depósito</dt><dd><span id="e-dep">—</span><small id="e-dep-m"></small></dd></div>
+        </dl>
+        <h3>Previsión</h3>
+        <p class="nota" id="aviso-tiempo">Sin previsión de AEMET: la línea de tiempo usa una curva típica del mes.</p>
+        <div class="acciones"><button type="button" class="boton" id="cargar-tiempo">Consultar AEMET</button></div>
+        <form id="sim-form" novalidate>
+          <h3>Lecturas de la hora seleccionada</h3>
+          <p class="nota">Si cambias un valor, se mantiene en todas las horas (escenario personalizado).</p>
+          <div class="rejilla" id="campos-lectura"></div>
+          <label class="check"><input type="checkbox" name="helada"> Aviso de helada</label>
+          <h3>Umbrales del controlador</h3>
+          <div class="rejilla" id="campos-umbral"></div>
+          <p class="error" id="error-sim" role="alert" hidden></p>
+        </form>
+      </section>
+      <section id="p-esp" role="tabpanel" aria-labelledby="t-esp" hidden>
+        <p class="nota">Conecta el ESP32 por USB (Chrome o Edge de escritorio). Sus lecturas sustituyen a las simuladas en la hora actual y encienden el LED del circuito 3D.</p>
+        <div class="acciones">
+          <button type="button" class="boton" id="conectar-serie">Conectar ESP32</button>
+          <button type="button" class="boton" id="cerrar-serie" disabled>Desconectar</button>
+          <button type="button" class="boton" id="abrir-guia-esp">Montaje y flasheo</button>
+        </div>
+        <p class="nota" id="estado-serie" role="status">Desconectado.</p>
+        <dl class="estados" id="lecturas-serie" hidden></dl>
+        <h3>Recomendaciones con datos del ESP32</h3>
+        <ul class="consejos" id="consejos-serie"></ul>
+        <h3>Avance del montaje físico · <span id="avance">0 %</span></h3>
+        <progress id="barra-avance" max="100" value="0"></progress>
+        <div id="hitos"></div>
+        <p class="error" id="aviso-hitos" hidden></p>
+      </section>
+      <section id="p-cultivos" role="tabpanel" aria-labelledby="t-cultivos" hidden>
+        <div id="cultivos-opciones"></div>
+        <h3>Recomendaciones para la hora seleccionada</h3>
+        <ul class="consejos" id="consejos-sim"></ul>
+        <div id="ficha"></div>
+      </section>
+    </aside>
+
+    <dialog class="guia" id="guia" aria-labelledby="guia-titulo">
+      <div class="guia-cabeza">
+        <div class="segmento" role="group" aria-label="Número de protoboards">
+          <button type="button" class="boton" data-montaje="una" aria-pressed="true">1 protoboard</button>
+          <button type="button" class="boton" data-montaje="dos" aria-pressed="false">2 protoboards</button>
+        </div>
+        <span class="nota" id="guia-resumen"></span>
+        <a class="boton" id="guia-esquema" href="montaje-v1.svg" target="_blank" rel="noopener">Esquema completo</a>
+        <button type="button" class="cerrar" id="cerrar-guia" aria-label="Cerrar la guía">×</button>
+      </div>
+      <div class="guia-cuerpo">
+        <div class="guia-lamina" id="guia-svg"></div>
+        <div class="guia-texto">
+          <p class="nota" id="guia-contador" aria-live="polite"></p>
+          <progress id="guia-progreso" max="1" value="0"></progress>
+          <h2 id="guia-titulo"></h2>
+          <p class="guia-instruccion" id="guia-instruccion"></p>
+          <div class="flasheo" id="guia-flasheo" hidden>
+            <p class="nota" id="fw-info">Comprobando el firmware compilado…</p>
+            <div class="acciones">
+              <button type="button" class="boton primario" id="fw-flashear">Flashear ESP32</button>
+              <button type="button" class="boton" id="fw-datos" hidden>Ver datos en el gemelo</button>
+            </div>
+            <progress id="fw-progreso" max="100" value="0" hidden></progress>
+            <pre class="log" id="fw-log" role="log" hidden></pre>
+            <details class="nota">
+              <summary>Si tu navegador no tiene Web Serial o el flasheo falla</summary>
+              <p>Desde un terminal de ESP-IDF (sustituye COM5 por tu puerto):</p>
+              <pre class="comandos">cd firmware\SmartHuertaIdf
+idf.py -p COM5 flash monitor</pre>
+              <p>Con Arduino IDE: abre <code>firmware/SmartHuertaV1</code>, elige «ESP32 Dev Module» y pulsa Subir. Si no aparece el puerto, instala el driver CP210x.</p>
+            </details>
+          </div>
+          <div class="acciones" id="guia-prueba" hidden>
+            <button type="button" class="boton primario" id="fw-datos-prueba">Ver datos en el gemelo</button>
+          </div>
+          <div class="guia-nav">
+            <button type="button" class="boton" id="guia-anterior">← Anterior</button>
+            <button type="button" class="boton" id="guia-siguiente">Siguiente →</button>
+          </div>
+          <details class="guia-indice"><summary>Todos los pasos</summary><ol id="guia-lista"></ol></details>
+        </div>
+      </div>
+    </dialog>
+
+    <section class="linea cristal" id="linea" aria-label="Encuadres y simulación por horas">
+      <nav class="vistas" aria-label="Encuadres del gemelo">
+        <button type="button" data-vista="pueblo" aria-pressed="true" disabled><span>01</span>Pueblo</button>
+        <button type="button" data-vista="ubicacion" aria-pressed="false" disabled><span>02</span>Ubicación</button>
+        <button type="button" data-vista="huerta" aria-pressed="false" disabled><span>03</span>Huerta</button>
+        <button type="button" data-vista="interior" aria-pressed="false" disabled><span>04</span>Interior</button>
+        <button type="button" id="ver-circuito" aria-pressed="false" disabled><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="1.5"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg>Ver circuito</button>
+      </nav>
+      <div class="reloj">
+        <button type="button" class="boton redondo" id="reproducir" aria-pressed="false" aria-label="Reproducir el día" disabled>▶</button>
+        <div>
+          <label class="hora-texto" for="hora"><strong id="hora-etiqueta">—</strong><span id="hora-fuente">Curva típica</span></label>
+          <input type="range" id="hora" min="0" max="23" step="1" value="12" disabled>
+        </div>
+        <button type="button" class="boton" id="ahora" aria-pressed="true" disabled>Ahora</button>
+      </div>
+      <div class="chips" role="group" aria-label="Escenario de simulación">
+        <button type="button" data-escenario="tiempo" aria-pressed="true" disabled>Según el tiempo</button>
+        <button type="button" data-escenario="calor" aria-pressed="false" disabled>Calor</button>
+        <button type="button" data-escenario="viento" aria-pressed="false" disabled>Viento</button>
+        <button type="button" data-escenario="helada" aria-pressed="false" disabled>Helada</button>
+        <button type="button" data-escenario="seco" aria-pressed="false" disabled>Suelo seco</button>
+        <button type="button" data-escenario="tanque" aria-pressed="false" disabled>Depósito bajo</button>
+        <button type="button" data-escenario="personalizado" aria-pressed="true" hidden>Personalizado</button>
+      </div>
+    </section>
+
+    <aside class="mapa cristal" aria-label="Minimapa norte arriba">
+      <figure><figcaption><span>MINIMAPA</span><strong>↑ N</strong></figcaption><svg id="mapa" role="img" aria-label="Casco del pueblo y ubicación de la huerta"></svg></figure>
+    </aside>
+    <div class="zoom">
+      <button class="cristal" style="position:static" id="mas" aria-label="Acercar" disabled>+</button>
+      <button class="cristal" style="position:static" id="menos" aria-label="Alejar" disabled>−</button>
+    </div>
+    <p class="aviso cristal" id="carga" role="status">Cargando el modelo 3D…</p>
+    <p class="sensor-tip cristal" id="sensor-tip" role="tooltip" hidden></p>
+  </main>
+  <script type="module" id="planta">
+    const CONFIG = Object.freeze({ ancho: 13, fondo: 6.4, bancales: 7, rotacion: .08, sombras: 4096, dpr: 2, realceMate: 1.18, vidrioTransmision: 32 });
+    // Umbral en luminancia lineal HDR: lo difuso al sol queda en ≈ albedo·I/π ≤ 1,3; LED y contorno, por encima.
+    const BLOOM = Object.freeze({ fuerza: .38, radio: .35, umbral: 1.8 });
+    // Escala de trabajo: 0,55 m/px general, no catastral. Tramos candidatos de 11–14 px
+    // (6–7,7 m) y frentes de 15–21 px (8,25–11,55 m); registro del detalle por correlación.
+    // Norte arriba supuesto. Copas, límites físicos y estructura del invernadero son interpretaciones.
+    const ESCALA = .55;
+    const PERIMETRO = [[1012,531],[1085,531],[1085,603],[1012,603],[1012,558],[1011,553],[1012,546],[1010,541]];
+    const CENTRO = [1048, 567];
+    export const aMundo = (x, y) => [(x - CENTRO[0]) * ESCALA, (y - CENTRO[1]) * ESCALA];
+    export const detalleAGeneral = (x, y) => [1068 + (x - 820.5) * .144, 558 + (y - 384) * .144];
+    const detalleAMundo = (x, y) => aMundo(...detalleAGeneral(x, y));
+    const GH = [-5.8, -9.2];
+    const VISTAS = {
+      pueblo: { texto: 'Pueblo · vista general', p: [-100, 565, -76], t: [-100, 0, -89] },
+      ubicacion: { texto: 'Ubicación · perímetro de la huerta', p: [43, 107, 38], t: [-17, 0, -16] },
+      huerta: { texto: 'Huerta · vista de conjunto', p: [33, 24, 40], t: [0, .1, -3] },
+      interior: { texto: 'Invernadero · interior', p: [GH[0] + 5.2, 1.72, GH[1] + .1], t: [GH[0] - 3.8, 1.3, GH[1] - .65] },
+      // Tablero del circuito en la pared norte interior (ver construirCircuito).
+      circuito: { texto: 'Invernadero · circuito ESP32', p: [GH[0] + 5.05, 2.0, GH[1] - .55], t: [GH[0] + 5.15, 1.3, GH[1] - 2.95] }
+    };
+    const CALLES = [
+      [9,[[273,173],[344,172],[433,184],[503,197],[574,193],[633,208],[695,243],[743,274],[805,312],[864,349],[931,384],[996,416],[1028,458],[1082,502],[1125,516]]],
+      [7,[[559,518],[560,474],[563,423],[561,376],[575,333],[600,295],[618,255],[633,208],[632,168],[644,119],[668,86],[685,34]]],
+      [7,[[554,471],[614,479],[650,502],[711,531],[773,524],[830,491],[880,475],[938,468],[1002,480],[1028,458]]],
+      [6,[[706,528],[693,564],[724,594],[789,620],[849,649],[916,668],[964,698]]],
+      [7,[[687,242],[721,223],[782,204],[844,196],[903,218],[947,243],[980,279],[1010,330],[1008,371],[1022,406],[996,416]]],
+      [6,[[757,279],[741,331],[760,372],[775,413],[794,455],[830,491]]],
+      [6,[[865,351],[847,402],[838,441],[865,481]]],
+      [5,[[938,468],[979,506],[1012,522],[1048,525],[1090,526],[1133,551],[1169,591]]],
+      [5,[[1125,516],[1143,478],[1165,429],[1187,377],[1214,350]]],
+      [4,[[973,503],[986,544],[993,582],[982,627],[964,698]]],
+      [4,[[1089,526],[1091,572],[1092,607],[1120,633],[1188,661]]],
+      [5,[[1091,572],[1143,576],[1169,591],[1220,605],[1271,590]]],
+      [5,[[1264,712],[1320,675],[1380,639],[1450,609],[1550,590],[1653,573]]],
+    ];
+    const CASAS = [
+      // Frentes discontinuos trazados por tramos, no cuadrícula.
+      [[285,155],[487,178],12,-10],[[352,200],[510,218],8,10],[[455,115],[569,132],6,0],
+      [[542,449],[555,356],6,-9],[[572,440],[584,344],6,7],[[592,315],[627,222],6,-8],
+      [[619,172],[653,96],5,-8],[[663,153],[678,84],5,5],[[540,485],[661,508],9,13],
+      [[593,471],[698,514],7,-10],[[645,534],[733,559],6,0],[[684,568],[786,609],7,7],
+      [[694,259],[755,294],4,9],[[722,209],[811,194],6,-8],[[797,216],[867,219],5,8],
+      [[885,248],[965,280],5,1],[[778,297],[840,329],4,-11],[[854,330],[944,365],6,-11],
+      [[871,378],[954,404],5,9],[[970,365],[996,433],5,-10],[[1005,420],[1082,476],6,-9],
+      [[890,457],[974,457],5,-8],[[871,494],[944,487],6,7],[[943,477],[992,512],4,-7],
+      [[812,481],[845,420],5,-6],[[783,407],[782,338],4,-9],[[800,409],[815,365],3,6],
+      [[992,514],[1044,519],4,-8],[[1095,526],[1143,543],4,-8],[[1110,574],[1169,601],4,10],
+      [[1140,467],[1184,435],4,3],[[1175,380],[1218,345],3,-8],[[909,665],[967,688],4,-6]
+    ];
+    const random = semilla => () => ((semilla = (Math.imul(1664525, semilla) + 1013904223) >>> 0) / 4294967296);
+    const ease = t => t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2;
+    const clamp = (x, min, max) => Math.min(max, Math.max(min, x));
+
+    if (typeof document !== 'undefined') iniciar().catch(error => {
+      console.error('SmartHuerta no pudo iniciar WebGL:', error);
+      const estado = document.getElementById('carga');
+      estado.setAttribute('role', 'alert');
+      estado.textContent = 'No se pudo cargar el modelo 3D. Comprueba WebGL 2 y la conexión a Internet y vuelve a cargar la página.';
+      estado.hidden = false;
+      document.querySelectorAll('button:not(#tema)').forEach(b=>{b.disabled=true;});
+    });
+
+    async function iniciar() {
+      const $ = id => document.getElementById(id);
+      const temaClaro = matchMedia('(prefers-color-scheme: light)');
+      $('tema').setAttribute('aria-pressed', String(temaClaro.matches));
+      $('tema').onclick = () => {
+        const claro = $('tema').getAttribute('aria-pressed') !== 'true';
+        document.documentElement.dataset.tema = claro ? 'claro' : 'oscuro';
+        $('tema').setAttribute('aria-pressed', String(claro));
+      };
+      const [T, { OrbitControls }, { RoomEnvironment }, { EffectComposer }, { RenderPass }, { ShaderPass }, { FXAAShader }, { OutputPass },
+        { UnrealBloomPass }, { mergeGeometries }, { RGBELoader }, sim, reloj, serie, { perfiles, evaluarRango }, { recomendar }, { coloresCable, montajes, pinesEsp32, pasosDe, capasVisibles, nombreAgujero }, { esquemaMontaje }] = await Promise.all([
+        import('three'), import('three/addons/controls/OrbitControls.js'), import('three/addons/environments/RoomEnvironment.js'),
+        import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+        import('three/addons/postprocessing/ShaderPass.js'), import('three/addons/shaders/FXAAShader.js'),
+        import('three/addons/postprocessing/OutputPass.js'), import('three/addons/postprocessing/UnrealBloomPass.js'),
+        import('three/addons/utils/BufferGeometryUtils.js'), import('three/addons/loaders/RGBELoader.js'),
+        import('./src/simulador.mjs'), import('./src/tiempo.mjs'), import('./src/serie.mjs'), import('./src/cultivos.mjs'),
+        import('./src/recomendaciones.mjs'), import('./src/montaje.mjs'), import('./src/montaje-svg.mjs')
+      ]);
+      const viewport = $('visor'), canvas = document.createElement('canvas');
+      canvas.tabIndex = 0;
+      canvas.setAttribute('aria-label', 'Modelo 3D. Usa las flechas para orbitar, más y menos para acercar o alejar.');
+      const renderer = new T.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+      if(!renderer.extensions.has('EXT_color_buffer_float')){
+        renderer.dispose();
+        throw new Error('El dispositivo no permite renderizar los buffers HDR de WebGL 2.');
+      }
+      renderer.outputColorSpace = T.SRGBColorSpace;
+      renderer.toneMapping = T.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = T.PCFSoftShadowMap;
+      renderer.transmissionResolutionScale = .5;
+      $('lienzo').append(canvas);
+
+      const scene = new T.Scene();
+      const sceneRoot = new T.Group(), villageContext = new T.Group(), orchard = new T.Group();
+      sceneRoot.name = 'sceneRoot'; villageContext.name = 'villageContext'; orchard.name = 'orchard';
+      scene.add(sceneRoot); sceneRoot.add(villageContext, orchard);
+      const camera = new T.PerspectiveCamera(42, 1, .10, 1700);
+      const controls = new OrbitControls(camera, canvas);
+      controls.enableDamping = true; controls.dampingFactor = .05; controls.enablePan = false;
+      controls.minDistance = .7; controls.maxDistance = 650;
+      controls.minPolarAngle = .009; controls.maxPolarAngle = Math.PI / 2 - .025;
+      const compositor = new EffectComposer(renderer);
+      const renderPass = new RenderPass(scene, camera);
+      const output = new OutputPass(), fxaa = new ShaderPass(FXAAShader);
+      // Bloom por umbral HDR (antes del tone mapping): sólo los emisivos superan BLOOM.umbral.
+      const bloom = new UnrealBloomPass(new T.Vector2(256, 256), BLOOM.fuerza, BLOOM.radio, BLOOM.umbral);
+      compositor.addPass(renderPass); compositor.addPass(bloom); compositor.addPass(output); compositor.addPass(fxaa);
+      scene.background = new T.Color('#b6a58c');
+      scene.fog = new T.FogExp2('#b7a481', .0011);
+      const cielo = new T.HemisphereLight('#fff1d2', '#827258', 2.1);
+      const sol = new T.DirectionalLight('#ffd29a', 2.55);
+      sol.position.set(-58, 42, 48); // Suroeste en XZ; elevación artística de tarde.
+      // El sol vive dentro de sceneRoot: queda fijo al suroeste del pueblo aunque el conjunto gire,
+      // y el mapa de sombras sólo hay que recalcularlo cuando algo de la escena se mueve.
+      sol.castShadow = true;
+      sol.shadow.mapSize.set(Math.min(CONFIG.sombras, renderer.capabilities.maxTextureSize), Math.min(CONFIG.sombras, renderer.capabilities.maxTextureSize));
+      Object.assign(sol.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: .5, far: 160 });
+      sol.shadow.camera.updateProjectionMatrix(); sol.shadow.bias = -.0005; sol.shadow.normalBias = .045;
+      scene.add(cielo); sceneRoot.add(sol, sol.target);
+      const pmrem = new T.PMREMGenerator(renderer);
+      let hdr = null, destruido = false;
+      // El HDRI se espera antes del primer fotograma (máx. 6 s): cambiar el entorno con la escena
+      // en marcha recompila todos los shaders y provoca un tirón visible.
+      try {
+        const equirect = await Promise.race([
+          new RGBELoader().loadAsync('https://cdn.jsdelivr.net/gh/pmndrs/drei-assets@master/hdri/venice_sunset_1k.hdr'),
+          new Promise((_, no) => setTimeout(() => no(new Error('tiempo de espera agotado')), 6000))
+        ]);
+        hdr = pmrem.fromEquirectangular(equirect); equirect.dispose();
+      } catch (error) { console.warn('HDRI sunset no disponible; se usan reflejos de estudio.', error); }
+      if (!hdr) { const room = new RoomEnvironment(); hdr = pmrem.fromScene(room, .025); room.dispose(); }
+      pmrem.dispose();
+      scene.environment = hdr.texture; scene.environmentIntensity = .65;
+
+      const recursos = new Set();
+      const geometry = objeto => (recursos.add(objeto), objeto);
+      const mat = (color, extra = {}) => geometry(new T.MeshStandardMaterial({ color, roughness: .88, ...extra }));
+      // El pueblo es contexto mate: Lambert evita el BRDF PBR + IBL y ahorra ~30 % de GPU en las
+      // vistas de detalle (el pase de transmisión del vidrio vuelve a sombrear todo el pueblo).
+      // Lambert no recibe la irradiancia del HDRI; se compensa con un leve realce del color.
+      const matMate = (color, extra = {}) => {
+        const { metalness, roughness, ...resto } = extra;
+        const m = new T.MeshLambertMaterial({ color, ...resto }); m.color.multiplyScalar(CONFIG.realceMate);
+        return geometry(m);
+      };
+      const cajaG = geometry(new T.BoxGeometry()), esferaG = geometry(new T.IcosahedronGeometry(1, 1));
+      const tuboG = geometry(new T.CylinderGeometry(1, 1, 1, 8));
+      const hojaG = geometry(new T.IcosahedronGeometry(1, 0));
+      const sombraG = geometry(new T.CircleGeometry(1, 32));
+      const planoG = geometry(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2));
+      function degradado(color,saturacion=.55) {
+        const n=64,c=document.createElement('canvas');c.width=c.height=n;
+        const ctx=c.getContext('2d');
+        if(!ctx)throw new Error('Canvas 2D no disponible.');
+        const g=ctx.createRadialGradient(n/2,n/2,1,n/2,n/2,n/2-1);
+        g.addColorStop(0,`rgba(${color},${saturacion})`);g.addColorStop(.46,`rgba(${color},${saturacion*.4})`);g.addColorStop(1,`rgba(${color},0)`);
+        ctx.fillStyle=g;ctx.fillRect(0,0,n,n);
+        const map=geometry(new T.CanvasTexture(c));map.colorSpace=T.SRGBColorSpace;return map;
+      }
+      const mapaSombra=degradado('39,29,18'), mapaBrillo=degradado('255,255,255',1);
+      const materialAO = geometry(new T.MeshBasicMaterial({map:mapaSombra,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+      function brillo(parent,color,opacity,x,y,z,w,h) {
+        const material=geometry(new T.SpriteMaterial({map:mapaBrillo,color,opacity,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+        const sprite=new T.Sprite(material);sprite.position.set(x,y,z);sprite.scale.set(w,h,1);parent.add(sprite);return sprite;
+      }
+      const v = (x, y, z) => new T.Vector3(x, y, z);
+      function mesh(parent, forma, material, x, y, z, sx, sy, sz, sombra = true) {
+        const m = new T.Mesh(forma, material); m.position.set(x,y,z); m.scale.set(sx,sy,sz);
+        m.castShadow = sombra; m.receiveShadow = sombra; parent.add(m); return m;
+      }
+      const caja = (parent, material, x,y,z,w,h,d, sombra) => mesh(parent,cajaG,material,x,y,z,w,h,d,sombra);
+      function barra(parent, material, a, b, ancho, sombra = true) {
+        const d = b.clone().sub(a), m = caja(parent,material,(a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2,ancho,d.length(),ancho,sombra);
+        m.quaternion.setFromUnitVectors(v(0,1,0),d.normalize()); return m;
+      }
+      const auxiliar = new T.Object3D();
+      function instancias(parent, forma, material, filas, cast = true, receive = true) {
+        const grupo = new T.InstancedMesh(forma, material, filas.length);
+        filas.forEach(([x,y,z,sx,sy,sz,ry,color], i) => {
+          auxiliar.position.set(x,y,z); auxiliar.scale.set(sx,sy,sz); auxiliar.rotation.set(0,ry,0); auxiliar.updateMatrix();
+          grupo.setMatrixAt(i, auxiliar.matrix);
+          if (color) grupo.setColorAt(i, new T.Color(color));
+        });
+        grupo.castShadow = cast; grupo.receiveShadow = receive; parent.add(grupo); return grupo;
+      }
+      const forma2D = puntos => new T.Shape(puntos.map(([x,z]) => new T.Vector2(x,-z)));
+      function superficie(parent, material, puntos, y, recibe = true) {
+        const m = mesh(parent,geometry(new T.ShapeGeometry(forma2D(puntos))),material,0,y,0,1,1,1,false);
+        m.rotation.x = -Math.PI / 2; m.receiveShadow = recibe; return m;
+      }
+      const altura = (x,z) => .18 * Math.sin(x / 34) * Math.sin(z / 37) - .48;
+      // Fusiona por material (y por flags de sombra) todas las Mesh estáticas bajo `raiz` en una
+      // sola geometría. Los nodos con userData.dinamico (ventanas, puerta, rotores, sensores,
+      // dron, anemómetro…) y las InstancedMesh se conservan intactos para poder animarlos.
+      // Pasa de ~550 a unas decenas de draw calls, y el pase de transmisión del vidrio las repite.
+      function fusionar(raiz) {
+        raiz.updateMatrixWorld(true);
+        const inversa = new T.Matrix4().copy(raiz.matrixWorld).invert(), local = new T.Matrix4();
+        const cubos = new Map(), quitar = [];
+        (function visitar(o) {
+          if (o !== raiz && o.userData.dinamico) return;
+          if (o.isMesh && !o.isInstancedMesh && o.material.visible !== false) {
+            const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+            g.applyMatrix4(local.multiplyMatrices(inversa, o.matrixWorld));
+            const clave = `${o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${Object.keys(g.attributes).sort()}`;
+            if (!cubos.has(clave)) cubos.set(clave, { o, lista: [] });
+            cubos.get(clave).lista.push(g); quitar.push(o);
+          }
+          for (const hijo of [...o.children]) visitar(hijo);
+        })(raiz);
+        for (const o of quitar) o.removeFromParent();
+        for (const { o, lista } of cubos.values()) {
+          const g = geometry(mergeGeometries(lista, false)); lista.forEach(x => x.dispose());
+          const m = new T.Mesh(g, o.material); m.castShadow = o.castShadow; m.receiveShadow = o.receiveShadow;
+          m.name = o.name; raiz.add(m);
+        }
+      }
+      const terrenoG = geometry(new T.PlaneGeometry(1320, 1150, 90, 85));
+      terrenoG.rotateX(-Math.PI / 2);
+      const pos = terrenoG.attributes.position, paletaTerreno = [];
+      const color1 = new T.Color('#a7956d'), color2 = new T.Color('#c7ad7f'), colorSuelo = new T.Color();
+      for (let i=0;i<pos.count;i++) {
+        const x=pos.getX(i), z=pos.getZ(i);
+        pos.setY(i, altura(x,z));
+        colorSuelo.copy(color1).lerp(color2, .5 + .30 * Math.sin(x*.027+z*.043)+.16*Math.sin(x*.13-z*.089));
+        paletaTerreno.push(colorSuelo.r,colorSuelo.g,colorSuelo.b);
+      }
+      terrenoG.setAttribute('color',new T.Float32BufferAttribute(paletaTerreno,3)); terrenoG.computeVertexNormals();
+      mesh(villageContext,terrenoG,matMate(0xffffff,{vertexColors:true}),0,0,0,1,1,1,false);
+
+      const lamparas = [], huellas = [];
+      function construirPueblo() {
+        const mat = matMate;
+        const suelo = mat('#af9973'), calle = mat('#bfbbb0'), borde = mat('#978d75'), farola = mat('#525b57',{metalness:.35});
+        const farolaLed = mat('#eec895',{emissive:'#ffb45d',emissiveIntensity:0});
+        const recintos = [
+          [[43,92],[225,88],[367,167],[280,239],[72,251]], [[192,331],[478,316],[510,473],[328,496],[132,441]],
+          [[295,541],[506,517],[638,577],[649,746],[324,756]], [[1082,32],[1304,44],[1502,165],[1422,268],[1183,218]],
+          [[1220,293],[1560,232],[1660,339],[1598,483],[1350,514]], [[1218,618],[1539,528],[1662,625],[1525,758]],
+          [[529,69],[915,70],[991,257],[833,315],[534,261]], [[566,279],[937,262],[1088,451],[990,596],[629,585]]
+        ];
+        const tonos = ['#c2af84','#b7a879','#bba071','#a5a17a','#bcb58c','#a1a578','#b9ac86','#b8a583'];
+        recintos.forEach((pol,i) => superficie(villageContext,mat(tonos[i]),pol.map(p=>aMundo(...p)),-.25+i*.006,false));
+        const pavimento = [], arcenes = [];
+        for (const [w, puntos] of CALLES) {
+          const centro = puntos.map(p=>aMundo(...p));
+          for (let i=1;i<centro.length;i++) {
+            const [x,z]=centro[i-1], [xx,zz]=centro[i], l=Math.hypot(xx-x,zz-z);
+            const r = Math.atan2(-(zz-z),xx-x), y = -.113;
+            pavimento.push([(x+xx)/2,y,(z+zz)/2,l+w*.37,.026,w,r]);
+            arcenes.push([(x+xx)/2,y-.025,(z+zz)/2,l+w*.45,.028,w+.8,r]);
+          }
+        }
+        instancias(villageContext,cajaG,borde,arcenes,false,false);
+        instancias(villageContext,cajaG,calle,pavimento,false,false);
+        superficie(villageContext,suelo,[[814,351],[856,374],[840,414],[798,395]].map(p=>aMundo(...p)),-.077,false);
+        const rng = random(18), bases=[], tejados=[], remates=[];
+        const fachadas=['#d5bb94','#eee0b9','#b99977','#d7c6a9','#c9ad8b'];
+        const tejas=['#a86c51','#a55f46','#a7593c','#965a4a','#b07758'];
+        for (const [[ax,ay],[bx,by],n,offset] of CASAS) {
+          const dx=bx-ax,dy=by-ay,l=Math.hypot(dx,dy), ang=Math.atan2(-dy,dx);
+          for (let i=0;i<n;i++) {
+            const t=(i+.45+rng()*.16)/n;
+            const [x,z]=aMundo(ax+dx*t-dy/l*offset,ay+dy*t+dx/l*offset);
+            const w=Math.min(l*ESCALA/n*.82,7+rng()*5), d=4+rng()*6,h=3+rng()*3;
+            bases.push([x,h/2-.16,z,w,h,d,ang,fachadas[Math.floor(rng()*fachadas.length)]]);
+            tejados.push([x,h-.15,z,w+.45,1.05+rng()*1.25,d+.55,ang,tejas[Math.floor(rng()*tejas.length)]]);
+            if (rng()>.72) remates.push([x+.2,h+1.25,z+.32,.42,1.52,.46,ang,'#9b795f']);
+            huellas.push([x,z,w,d,ang]);
+          }
+        }
+        const techo = new T.Shape(); techo.moveTo(-.5,0); techo.lineTo(.5,0); techo.lineTo(0,1); techo.closePath();
+        const roof = geometry(new T.ExtrudeGeometry(techo,{ depth:1,bevelEnabled:false }));
+        roof.rotateY(Math.PI/2); roof.translate(-.5,0,0);
+        instancias(villageContext,cajaG,mat(0xffffff),bases);
+        instancias(villageContext,roof,mat(0xffffff),tejados);
+        instancias(villageContext,cajaG,mat(0xffffff),remates);
+        instancias(villageContext,planoG,materialAO,huellas.map(([x,z,w,d,a])=>[x+2.55,-.055,z-2.2,w*2.7,1,d*2.2,a]),false,false);
+        const losas=[], troncos=[], hojas=[];
+        for (const [ax,ay,bx,by,n] of [[944,293,1197,476,70],[1067,508,1420,620,92],[723,604,984,747,65],[263,217,541,269,68],[1221,40,1645,318,86],[1124,634,1500,754,58]]) {
+          for(let i=0;i<n;i++){
+            const x0=ax+rng()*(bx-ax), y0=ay+rng()*(by-ay);
+            if(x0>1002&&x0<1102&&y0>522&&y0<613) continue;
+            const [x,z]=aMundo(x0,y0);
+            if(huellas.some(([hx,hz,w,d])=>Math.abs(hx-x)<w*.6&&Math.abs(hz-z)<d*.6))continue;
+            const s=.85+rng()*2.2, ang=rng()*6.28, color=['#6c7950','#85915e','#53664b','#8b8d5c'][Math.floor(rng()*4)];
+            troncos.push([x,.55,z,.13,1.65,.13,ang]);
+            hojas.push([x,1.7+s*.51,z,s,s*.86,s*.82,ang,color]);
+          }
+        }
+        instancias(villageContext,tuboG,mat('#726044'),troncos,false,false);
+        instancias(villageContext,esferaG,mat(0xffffff),hojas,false,false);
+        for (const p of [[612,476],[672,508],[752,529],[836,486],[926,480],[1008,513],[1097,529],[739,328],[852,364],[1028,459],[982,300],[605,311]]) {
+          const [x,z]=aMundo(...p);
+          barra(villageContext,farola,v(x,0,z),v(x,3.9,z),.075,false);
+          barra(villageContext,farola,v(x,3.9,z),v(x+.55,3.9,z),.075,false);
+          caja(villageContext,farolaLed,x+.55,3.86,z,.38,.14,.23,false);
+          losas.push([x+.55, .013, z,2.1,1,2.1,0]);
+        }
+        const farolasNoche = new T.Group(); farolasNoche.userData.dinamico=true; villageContext.add(farolasNoche);
+        const glow = geometry(new T.MeshBasicMaterial({color:'#ffcb74',transparent:true,opacity:.24,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2}));
+        for(const [x,y,z,sx,,sz] of losas){
+          const luz=mesh(farolasNoche,sombraG,glow,x,y,z,sx,sz,1,false); luz.rotation.x=-Math.PI/2;
+        }
+        lamparas.push(farolasNoche);
+        return farolaLed;
+      }
+
+      // Los paneles son cajas finas cerradas: basta FrontSide (DoubleSide duplicaba el coste del
+      // sombreado de transmisión, el más caro de la escena).
+      const vidrio = geometry(new T.MeshPhysicalMaterial({
+        color:'#ddfaf1',transmission:.9,roughness:.10,ior:1.5,thickness:.085,metalness:0,
+        envMapIntensity:1.25
+      }));
+      // Con rugosidad 0,1 el muestreo bicúbico de three (8 lecturas por píxel) es indistinguible
+      // del trilineal (1 lectura); se sustituye para abaratar el vidrio a pantalla completa.
+      vidrio.onBeforeCompile = shader => {
+        shader.fragmentShader = shader.fragmentShader.replace('#include <transmission_pars_fragment>',
+          T.ShaderChunk.transmission_pars_fragment.replace('textureBicubic( transmissionSamplerMap,', 'textureLod( transmissionSamplerMap,'));
+      };
+      vidrio.customProgramCacheKey = () => 'vidrio-trilineal';
+      // LOD del vidrio: la transmisión obliga a renderizar otra vez toda la escena opaca en cada
+      // fotograma (≈40 % del GPU en un Iris Xe). Sólo compensa cuando el invernadero ocupa buena
+      // parte de la pantalla; de lejos se usa un vidrio físico translúcido con los mismos reflejos
+      // del HDRI. Ambos materiales se precompilan y se intercambian sin recompilar.
+      const vidrioLejano = geometry(new T.MeshPhysicalMaterial({
+        color:'#ddfaf1',roughness:.10,ior:1.5,metalness:0,envMapIntensity:1.25,
+        transparent:true,opacity:.24,depthWrite:false
+      }));
+      const aluminio = mat('#9eaea3',{metalness:.48,roughness:.31});
+      const colorAgua = mat('#67d9f9',{emissive:'#18a9d2',emissiveIntensity:.5,roughness:.22});
+      const tierra = mat('#553d2b'), madera = mat('#a67549'), negro = mat('#263c37');
+      const plantas = [], sensores = [], ventiladores = [], ventanas = [], tiras = [];
+      const miniEstructuras = new T.Group(); miniEstructuras.userData.dinamico=true; orchard.add(miniEstructuras);
+      let particulas, trayectoria, dron, panelLed, sombraDron;
+      const rngPlanta = random(412);
+      function sembrar(parent, filas, cantidad, color, largo) {
+        const datos=[];
+        for (const [x,y,z] of filas) for (let i=0;i<cantidad;i++) {
+          const z0=z+(i/(cantidad-1)-.5)*largo, s=.15+rngPlanta()*.20;
+          const ang=rngPlanta()*Math.PI*2;
+          for(let j=0;j<3;j++){
+            const a=ang+j*2.094, q=s*(.65+rngPlanta()*.4);
+            datos.push([x+Math.cos(a)*q*.52,y+.11+rngPlanta()*.05,z0+Math.sin(a)*q*.52,q,.13+q*.5,q*.62,a,color[Math.floor(rngPlanta()*color.length)]]);
+          }
+        }
+        const m=instancias(parent,hojaG,mat(0xffffff),datos,true,true);
+        m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+        plantas.push({ m, datos });
+      }
+      const rngBosque = random(502);
+      const marco = PERIMETRO.map(p=>aMundo(...p));
+      const foco = new T.Group(); foco.userData.dinamico=true;
+      orchard.add(foco);
+      const glowMat = mat('#76f5bf',{emissive:'#21ffc0',emissiveIntensity:1.65,roughness:.35});
+      function construirHuerta() {
+        const base = mat('#8b9851'), camino=mat('#cbad77'), seto=mat('#536a39'), piedra=mat('#928d74');
+        superficie(orchard,base,marco,-.035);
+        const cachos = [[[452,210],[726,204],[762,271],[689,314],[491,311]],[[557,440],[692,411],[728,563],[545,588]]];
+        cachos.forEach((p,i)=>superficie(orchard,mat(i?'#6c824c':'#a48c60'),p.map(q=>detalleAMundo(...q)), -.017));
+        const recorridos=[[[-18,-14],[17,-14],1.2],[[-13,-14],[-13,17],1.2],[[-13,5],[2,5],1.15],[[2,-14],[2,9],.95],[[2,9],[17,16],.9]];
+        for(const [[x,z],[xx,zz],w] of recorridos){
+          const linea=caja(orchard,camino,(x+xx)/2,.002,(z+zz)/2,Math.hypot(xx-x,zz-z)+w*.4,.031,w,false);
+          linea.rotation.y=Math.atan2(z-zz,xx-x); linea.receiveShadow=true;
+        }
+        const listones=[], postes=[];
+        for(let i=0;i<marco.length;i++){
+          const a=marco[i], b=marco[(i+1)%marco.length];
+          const va=v(a[0],.18,a[1]), vb=v(b[0],.18,b[1]);
+          barra(foco,glowMat,va,vb,.18,false);
+          const l=va.distanceTo(vb), n=Math.max(1,Math.floor(l/2.5));
+          for(let j=0;j<n;j++){
+            if(i===0&&j===3)continue;
+            const t=j/n, next=(j+1)/n, x=a[0]+(b[0]-a[0])*t,z=a[1]+(b[1]-a[1])*t;
+            const x2=a[0]+(b[0]-a[0])*next,z2=a[1]+(b[1]-a[1])*next;
+            postes.push([x,.57,z,.16,1.14,.16,0]);
+            for(const h of [.46,.91]) listones.push([(x+x2)/2,h,(z+z2)/2,Math.hypot(x2-x,z2-z),.06,.07,Math.atan2(z-z2,x2-x)]);
+          }
+          if(i===1||i===2)barra(orchard,piedra,va.clone().setY(.13),vb.clone().setY(.13),.26);
+        }
+        instancias(miniEstructuras,cajaG,madera,postes); instancias(miniEstructuras,cajaG,aluminio,listones);
+        const bancales=[], sueloB=[], plantasB=[];
+        for(let i=0;i<CONFIG.bancales;i++){
+          const fila=i<4?0:1, col=fila?i-4:i;
+          const x=-10.8+col*2.55, z=fila?10.4:.05, l=fila?6.6:7.25;
+          bancales.push([x,.14,z,1.63,.28,l,0]);
+          sueloB.push([x,.286,z,1.47,.08,l-.15,0]);
+          plantasB.push([x-.31,.32,z],[x+.31,.32,z]);
+          barra(miniEstructuras,negro,v(x,.346,z-l/2+.1),v(x,.346,z+l/2-.1),.029,false);
+        }
+        instancias(miniEstructuras,cajaG,madera,bancales); instancias(miniEstructuras,cajaG,tierra,sueloB);
+        sembrar(miniEstructuras,plantasB,13,['#467828','#76a93d','#578731','#86b541'],5.9);
+        const copas=[], troncos=[], oclusiones=[];
+        for(const [ax,ay,bx,by,n] of [[755,304,934,690,33],[448,450,535,704,19],[510,585,762,704,22],[830,213,945,302,9]]){
+          for(let i=0;i<n;i++){
+            const [x,z]=detalleAMundo(ax+rngBosque()*(bx-ax),ay+rngBosque()*(by-ay));
+            const s=.72+rngBosque()*1.25,c=['#496b36','#5d8538','#8ca74c','#61753e','#8c9450'][Math.floor(rngBosque()*5)];
+            troncos.push([x,.63,z,.11,1.26,.11,0]);
+            copas.push([x,1.3+s*.57,z,s,s*.84,s*.76,rngBosque()*6,c]);
+            copas.push([x+.35*s,1.65+s*.45,z-.26*s,s*.63,s*.71,s*.57,rngBosque()*6,c]);
+            oclusiones.push([x,z,s]);
+          }
+        }
+        instancias(orchard,tuboG,mat('#6a533b'),troncos);
+        instancias(orchard,esferaG,mat(0xffffff),copas);
+        oclusiones.push([GH[0],GH[1],5],[-8,1,3],[-8,9,3]);
+        instancias(orchard,planoG,materialAO,oclusiones.map(([x,z,r])=>[x,.017,z,r*3,1,r*2.6,0]),false,false);
+        const caseta = caja(orchard,madera,-16,1.06,12,3,2.1,2.7);
+        caja(orchard,mat('#86614e'),-16,2.18,12,3.25,.25,3);
+        caja(orchard,negro,-15.65,.81,10.64,.8,1.6,.06);
+        caseta.name='Caseta interpretada';
+        caja(orchard,seto,-16,.28,-1,2,.56,4.4);
+        const drops=[];
+        for(let i=0;i<CONFIG.bancales;i++)for(let j=0;j<7;j++){
+          const x=-10.8+(i<4?i:i-4)*2.55,z=(i<4?.05:10.4)+(j-3)*.84;
+          drops.push([x,.49,z,.037,.086,.037,0]);
+        }
+        particulas={ datos:drops, m:instancias(miniEstructuras,hojaG,colorAgua,drops,false,false) };
+        particulas.m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      }
+
+      const lucesCultivo = [];
+      function construirInvernadero() {
+        const g=new T.Group(); g.position.set(GH[0],.07,GH[1]); miniEstructuras.add(g);
+        const w=CONFIG.ancho, d=CONFIG.fondo, muros=2.35, cumbrera=3.63;
+        const chapa=mat('#d1c5a5'), sueloInterior=mat('#b4ab91');
+        const violeta=mat('#755990',{emissive:'#ab3cff',emissiveIntensity:0});
+        const malla=mat('#526763',{metalness:.29}), chapaSolar=mat('#252e53',{metalness:.55,roughness:.27});
+        const vidrioMarco=mat('#607e77',{metalness:.45,roughness:.3});
+        const yTecho=z=>cumbrera-(cumbrera-muros)*Math.abs(z)/(d/2);
+        caja(g,chapa,0,.03,0,w+.57,.16,d+.58);
+        caja(g,sueloInterior,0,.12,0,w,.04,d,false).receiveShadow=true;
+        const segmento=4, paso=w/segmento, pendiente=Math.atan2(cumbrera-muros,d/2);
+        for(let i=0;i<=segmento;i++){
+          const x=-w/2+i*paso;
+          for(const signo of [-1,1]){
+            const z=signo*d/2;
+            barra(g,aluminio,v(x,.06,z),v(x,muros,z),.086);
+            barra(g,aluminio,v(x,muros,z),v(x,cumbrera,0),.078);
+          }
+        }
+        for (const z of [-d/2,0,d/2]) barra(g,aluminio,v(-w/2,yTecho(z),z),v(w/2,yTecho(z),z),.08);
+        for(let i=0;i<segmento;i++){
+          const x=-w/2+(i+.5)*paso;
+          for(const signo of [-1,1]){
+            const z=signo*d/2;
+            caja(g,vidrio,x,1.21,z,paso-.07,2.18,.026,false);
+            const eave=signo*d/2;
+            const roofL=Math.hypot(d/2,cumbrera-muros);
+            if(signo===1&&(i===1||i===2)){
+              const pivot=new T.Group(); pivot.position.set(x,cumbrera,0); pivot.userData.dinamico=true; g.add(pivot);
+              const pane=new T.Group();pane.rotation.x=pendiente;pivot.add(pane);
+              caja(pane,vidrio,0,0,roofL/2,paso-.1,.027,roofL-.075,false);
+              for (const a of [-1,1]) {
+                caja(pane,aluminio,a*(paso-.09)/2,0,roofL/2,.055,.05,roofL);
+                caja(pane,aluminio,0,0,roofL*(a+1)/2,paso-.06,.05,.055);
+              }
+              const tornillo=caja(g,vidrioMarco,x,2.48,eave-.27,.12,.43,.11);
+              tornillo.rotation.x=-.48;
+              ventanas.push(pivot);
+            }else{
+              const cubierta=caja(g,vidrio,x,(muros+cumbrera)/2,eave/2,paso-.054,.027,roofL-.035,false);
+              cubierta.rotation.x=signo*pendiente;
+            }
+          }
+        }
+        for(const lado of [-1,1]){
+          const x=lado*w/2;
+          const poligono=new T.Shape([new T.Vector2(-d/2,muros),new T.Vector2(d/2,muros),new T.Vector2(0,cumbrera)]);
+          const tri=mesh(g,geometry(new T.ExtrudeGeometry(poligono,{depth:.026,bevelEnabled:false}).translate(0,0,-.013)),vidrio,x,0,0,1,1,1,false);
+          tri.rotation.y=Math.PI/2;
+          barra(g,aluminio,v(x,muros,-d/2),v(x,muros,d/2),.075);
+          for(const signo of [-1,1]){
+            const z=signo*(d/2+1.1)/2;
+            caja(g,vidrio,x,1.21,z,.025,2.18,d/2-1.10,false);
+            barra(g,aluminio,v(x,.10,signo*1.1),v(x,muros,signo*1.1),.072);
+          }
+          if(lado<0)caja(g,vidrio,x,1.21,0,.025,2.18,2.14,false);
+        }
+        const puerta = new T.Group(); puerta.position.set(w/2+.03,0,0); puerta.userData.dinamico=true; g.add(puerta);
+        caja(puerta,vidrio,0,1.18,0,.025,2.12,2.06,false);
+        for(const z of [-1.04,1.04]) barra(puerta,aluminio,v(0,.15,z),v(0,2.28,z),.064);
+        for(const y of [.15,2.28]) barra(puerta,aluminio,v(0,y,-1.05),v(0,y,1.05),.064);
+        caja(puerta,negro,.085,1.13,.77,.13,.21,.057,false);
+        ventanas.puerta=puerta;
+        const plantasDentro=[];
+        for(const z of [-d*.26,d*.26])for(const x of [-w*.255,w*.255]){
+          const l=w*.39;
+          for(const dx of [-l*.42,l*.42])for(const dz of [-.42,.42]) caja(g,aluminio,x+dx,.41,z+dz,.09,.63,.09);
+          caja(g,madera,x,.82,z,l,.18,1.11);
+          caja(g,tierra,x,.93,z,l-.12,.06,.98);
+          const filas=[];
+          for(let i=0;i<7;i++)filas.push([x+(i-3)*l/7,.96,z]);
+          plantasDentro.push(...filas);
+          caja(g,violeta,x,2.57,z,l,.043,.052,false);
+          tiras.push(brillo(g,'#b454ff',.19,x,2.57,z,l*1.1,.38));
+        }
+        sembrar(g,plantasDentro,3,['#3d782d','#69a332','#4f902d','#96b94a'],.75);
+        for(const z of [-1.73,1.73]){
+          caja(g,malla,-w/2+.09,2.06,z,.13,.93,.93);
+          const rotor=new T.Group();rotor.position.set(-w/2+.18,2.06,z);rotor.userData.dinamico=true;g.add(rotor);
+          for(let j=0;j<4;j++){
+            const ala=new T.Group();ala.rotation.x=j*Math.PI/2;rotor.add(ala);
+            caja(ala,aluminio,0,.21,0,.036,.36,.15,false).rotation.x=.20;
+          }
+          mesh(rotor,esferaG,negro,.02,0,0,.10,.10,.10,false);
+          ventiladores.push(rotor);
+        }
+        const cultivoLuz=new T.PointLight('#bd79ff',21,9,2);
+        cultivoLuz.position.set(.5,2.4,0); g.add(cultivoLuz); lucesCultivo.push(cultivoLuz);
+        function sensor(id,x,y,z,color) {
+          const cuerpo=new T.Group(); cuerpo.position.set(x,y,z); cuerpo.userData.dinamico=true; g.add(cuerpo);
+          const l=mat(color,{emissive:color,emissiveIntensity:1.6});
+          caja(cuerpo,negro,0,-.17,0,.055,.35,.055,false);
+          const cajaSensor=caja(cuerpo,aluminio,0,0,0,.23,.23,.18);
+          mesh(cuerpo,esferaG,l,.12,.032,.006,.052,.052,.052,false);
+          const outline=geometry(new T.LineBasicMaterial({color:'#d9ff84'}));
+          const halo=new T.LineSegments(geometry(new T.EdgesGeometry(cajaG)),outline);
+          halo.scale.set(.30,.30,.25);halo.visible=false;cuerpo.add(halo);
+          const hit=mesh(cuerpo,esferaG,geometry(new T.MeshBasicMaterial({visible:false})),0,0,0,.42,.42,.42,false);
+          hit.userData.sensor=id; cajaSensor.userData.sensor=id;
+          sensores.push({id,cuerpo,halo,l,hit,glow:brillo(cuerpo,color,.23,.118,.032,.006,.42,.42)});
+        }
+        sensor('suelo',w*.255,1.1,d*.26,'#c7ff70');
+        sensor('temperatura',w*.29,1.73,-d*.43,'#69ffff');
+        const agua=mat('#456961',{metalness:.27,roughness:.48});
+        const X=w/2+1.55,Z=-d/2+.1;
+        mesh(g,tuboG,agua,X,1.09,Z,.82,1.98,.82);
+        for(const y of [.385,.80,1.21,1.63,2.08]) mesh(g,tuboG,negro,X,y,Z,.85,.078,.85);
+        caja(g,aluminio,X,.115,Z,1.9,.18,1.9);
+        barra(g,colorAgua,v(X,.38,Z),v(X,.38,Z+1.3),.065);
+        const tablero=new T.Group();tablero.position.set(w/2+.21,1.24,d*.36);g.add(tablero);
+        caja(tablero,negro,0,0,0,.21,.67,.47);
+        panelLed=mat('#9ef9cd',{emissive:'#48ffb3',emissiveIntensity:1.05});
+        caja(tablero,panelLed,.114,.10,0,.026,.26,.34,false);
+        for(let i=0;i<3;i++) caja(tablero,aluminio,.123,-.129,(i-1)*.10,.027,.039,.045,false);
+        for(let px=0;px<2;px++){
+          const s=new T.Group();s.position.set(-w*.30+px*2.9,1.30,-d/2-2.25);s.rotation.x=.44;g.add(s);
+          caja(s,aluminio,0,0,0,2.68,.083,1.72);
+          for(let i=0;i<6;i++)for(let j=0;j<3;j++)caja(s,chapaSolar,(i-2.5)*.428,.053,(j-1)*.528,.407,.026,.504,false);
+          barra(g,aluminio,v(s.position.x-.75,.12,s.position.z),v(s.position.x-.75,1.26,s.position.z),.075);
+          barra(g,aluminio,v(s.position.x+.75,.12,s.position.z),v(s.position.x+.75,1.26,s.position.z),.075);
+        }
+        const estacion = v(w/2+2.6,0,d/2+1.5);
+        barra(g,aluminio,estacion,estacion.clone().setY(3.95),.090);
+        barra(g,aluminio,estacion.clone().add(v(-.66,3.55,0)),estacion.clone().add(v(.66,3.55,0)),.053);
+        caja(g,aluminio,estacion.x-.47,3.38,estacion.z,.23,.27,.25);
+        const anemometro=new T.Group();anemometro.position.copy(estacion.clone().setY(4)); anemometro.userData.dinamico=true; g.add(anemometro);
+        for(let i=0;i<3;i++){
+          const r=new T.Group();r.rotation.y=i*2.094;anemometro.add(r);
+          caja(r,aluminio,.17,0,0,.36,.029,.035,false);
+          mesh(r,esferaG,negro,.36,0,0,.11,.08,.105,false);
+        }
+        const mirilla=new T.Group(); mirilla.userData.dinamico=true; mirilla.position.set(X+.84,.22,Z); g.add(mirilla);
+        caja(mirilla,negro,0,.92,0,.05,1.86,.17,false);
+        const aguaNivel=mat('#67d9f9',{emissive:'#18a9d2',emissiveIntensity:.9,roughness:.2});
+        const columna=caja(mirilla,aguaNivel,.022,.5,0,.035,1,.11,false);
+        return { vidrioCultivo:violeta, anemometro, deposito:{columna,material:aguaNivel}, circuito:construirCircuito(g,d) };
+      }
+
+      // Circuito real del prototipo (src/montaje.mjs), ampliado para que se lea desde la cámara.
+      // Suposición: el cuadro está en la pared norte interior, junto a la mesa norte. Reproduce las
+      // protoboards de 400 puntos (30 columnas, filas a–j y rieles) con el montaje elegido en la guía:
+      // una placa con el ESP32 DevKit V1 fuera, o dos placas con el ESP32 pinchado a caballo.
+      // R1 330 Ω + LED (GPIO25, simula el riego), potenciómetro 10 kΩ (GPIO34, simula la sonda de
+      // suelo), OLED I²C (GPIO21/22) y DHT11 (GPIO27), que cuelga sobre los cultivos.
+      function construirCircuito(g,d){
+        const grupo=new T.Group(); grupo.name='Circuito ESP32'; grupo.userData.dinamico=true; grupo.visible=false; g.add(grupo);
+        const mats=[];
+        const mc=(color,extra={})=>{const m=mat(color,{emissive:color,emissiveIntensity:0,...extra});mats.push(m);return m;};
+        const zP=-d/2+.1;
+        caja(grupo,mc('#24302f',{roughness:.75}),5.2,1.3,zP-.016,2.05,1.12,.03,false);
+        for(const x of [4.26,6.14]) barra(grupo,aluminio,v(x,.12,zP-.045),v(x,1.9,zP-.045),.05,false);
+        const PASO=.03, AN=32.2, AL=16.1;
+        const FILA={'+':.9,'-':1.9,a:3.3,b:4.3,c:5.3,d:6.3,e:7.3,f:8.8,g:9.8,h:10.8,i:11.8,j:12.8,'_-':14.2,'_+':15.2};
+        const colRiel=k=>2+(k-1)+Math.floor((k-1)/5);
+        // Textura común de una protoboard de 400 puntos (512 × 256 px ≈ 32,2 × 16,1 pasos).
+        const lienzoBB=document.createElement('canvas'); lienzoBB.width=512; lienzoBB.height=256;
+        const cb=lienzoBB.getContext('2d'), sx=c=>(1.6+(c-1))/AN*512, sy=f=>FILA[f]/AL*256;
+        cb.fillStyle='#f1eee4'; cb.fillRect(0,0,512,256);
+        cb.fillStyle='#dcd6c6'; cb.fillRect(0,(sy('e')+sy('f'))/2-4,512,8);
+        for(const [f,col,dy] of [['+','#d8433c',-7],['-','#3a6fd0',7],['_-','#3a6fd0',-7],['_+','#d8433c',7]]){cb.fillStyle=col;cb.fillRect(18,sy(f)+dy,476,2);}
+        cb.fillStyle='#3d3b36';
+        for(const f of Object.keys(FILA)){
+          const riel=!/^[a-j]$/.test(f);
+          for(let k=1;k<=(riel?25:30);k++){const c=riel?colRiel(k):k;cb.fillRect(sx(c)-3,sy(f)-3,6,6);}
+        }
+        const texBB=geometry(new T.CanvasTexture(lienzoBB)); texBB.colorSpace=T.SRGBColorSpace; texBB.anisotropy=4;
+        const protoMat=mc('#ffffff',{map:texBB,emissive:'#ffffff',emissiveMap:texBB,roughness:.8});
+        const oro=mc('#d6b45c',{metalness:.7,roughness:.35});
+        const pata=mc('#c9ced1',{metalness:.6,roughness:.3});
+        const placaEsp=mc('#1f2a33',{roughness:.5}), blindaje=mc('#b8c0c4',{metalness:.6,roughness:.3}), usb=mc('#8d969b',{metalness:.6,roughness:.35});
+        const resMat=mc('#d9c29a'), potMat=mc('#2d64c8',{roughness:.6}), perillaMat=mc('#e3e6e1'), marca=mc('#3a4048');
+        const led=mat('#ff5a48',{emissive:'#ff2a1a',emissiveIntensity:0,roughness:.25});
+        const matCable={};
+        // OLED SSD1306 128×64 con pantalla viva (CanvasTexture), común a ambos montajes.
+        const oX=5.98, oY=1.62;
+        caja(grupo,mc('#1f4f8a',{roughness:.55}),oX,oY,zP+.014,.17,.17,.014,false);
+        caja(grupo,mc('#0b0e12',{roughness:.3}),oX,oY-.008,zP+.024,.156,.092,.006,false);
+        const lienzoOled=document.createElement('canvas'); lienzoOled.width=256; lienzoOled.height=128;
+        const co=lienzoOled.getContext('2d');
+        const texOled=geometry(new T.CanvasTexture(lienzoOled)); texOled.colorSpace=T.SRGBColorSpace;
+        const pantalla=mesh(grupo,geometry(new T.PlaneGeometry(.146,.073)),geometry(new T.MeshBasicMaterial({map:texOled,toneMapped:false})),oX,oY-.008,zP+.028,1,1,1,false);
+        pantalla.name='OLED';
+        const pinesOLED={};
+        ['GND','VCC','SCL','SDA'].forEach((n,i)=>{const p=v(oX+(i-1.5)*.026,oY-.072,zP+.03);caja(grupo,oro,p.x,p.y,p.z,.01,.012,.01,false);pinesOLED[n]=p;});
+        function pintarOled(lineas){
+          co.fillStyle='#000';co.fillRect(0,0,256,128);
+          co.fillStyle='#8ff6ff';co.font='bold 21px ui-monospace,Menlo,Consolas,monospace';co.textBaseline='top';
+          lineas.forEach((t,i)=>co.fillText(t,8,6+i*30));
+          texOled.needsUpdate=true;
+        }
+        // DHT11 colgado sobre la mesa norte, a la altura de las hojas.
+        const dX=4.55, dY=1.52, dZ=-2.05;
+        caja(grupo,mc('#2f7dd6',{roughness:.6}),dX,dY,dZ,.1,.15,.05,false);
+        caja(grupo,mc('#e9edf0',{roughness:.7}),dX,dY+.015,dZ+.027,.075,.09,.01,false);
+        barra(grupo,negro,v(dX,dY+.075,dZ),v(dX,2.8,dZ),.008,false);
+        const pinesDHT={S:v(dX-.025,dY-.09,dZ),'+':v(dX,dY-.09,dZ),'-':v(dX+.025,dY-.09,dZ)};
+        for(const p of Object.values(pinesDHT))caja(grupo,oro,p.x,p.y+.006,p.z,.008,.016,.008,false);
+
+        function variante(montaje){
+          const sub=new T.Group(); sub.name=`Montaje ${montaje.nombre}`; sub.userData.dinamico=true; sub.visible=false; grupo.add(sub);
+          const pieza=(m,x,y,z,a,b,c)=>caja(sub,m,x,y,z,a,b,c,false);
+          const x0=4.72, placas={A:1.84}; if(montaje.placas.length>1)placas.B=1.84-AL*PASO-.006;
+          for(const yTop of Object.values(placas))pieza(protoMat,x0+AN*PASO/2,yTop-AL*PASO/2,zP+.012,AN*PASO,AL*PASO,.024);
+          const hueco=id=>{
+            let m=id.match(/^([AB])\.([a-j])(\d+)$/);
+            if(m)return v(x0+(1.6+Number(m[3])-1)*PASO,placas[m[1]]-FILA[m[2]]*PASO,zP+.026);
+            m=id.match(/^([AB])\.([+-])(\d+)$/);
+            if(m)return v(x0+(1.6+colRiel(Number(m[3]))-1)*PASO,placas[m[1]]-FILA[m[2]]*PASO,zP+.026);
+            return null;
+          };
+          // ESP32 DevKit V1: USB a la izquierda, fila VIN…EN arriba y 3V3…D23 abajo.
+          const pinesESP={}, todosPines=[];
+          let espC, espAlto;
+          const anotar=(n,p)=>{pinesESP[n]??=p;todosPines.push(p);};
+          if(montaje.esp){
+            const c0=montaje.esp.columna, arriba=hueco(`A.j${c0}`), abajo=hueco(`B.a${c0}`);
+            pinesEsp32.superior.forEach((n,i)=>anotar(n,hueco(`A.j${c0+i}`)));
+            pinesEsp32.inferior.forEach((n,i)=>anotar(n,hueco(`B.a${c0+i}`)));
+            espC=v(arriba.x+7*PASO+.01,(arriba.y+abajo.y)/2,zP+.05); espAlto=arriba.y-abajo.y+.05;
+          }else{
+            espC=v(5.12,1.0,zP+.03); espAlto=.26;
+            pinesEsp32.superior.forEach((n,i)=>anotar(n,v(espC.x+(i-7)*PASO+.01,espC.y+.1,zP+.045)));
+            pinesEsp32.inferior.forEach((n,i)=>anotar(n,v(espC.x+(i-7)*PASO+.01,espC.y-.1,zP+.045)));
+          }
+          pieza(placaEsp,espC.x,espC.y,espC.z,.55,espAlto,.022);
+          pieza(blindaje,espC.x+.13,espC.y,espC.z+.018,.16,.12,.016);
+          pieza(usb,espC.x-.29,espC.y,espC.z+.008,.06,.05,.024);
+          for(const p of todosPines)pieza(oro,p.x,p.y,espC.z+.014,.012,.012,.008);
+          // R1: cuerpo y bandas entre sus dos agujeros.
+          const [r1,r2]=montaje.piezas.resistencia.map(hueco), rv=r2.clone().sub(r1).normalize();
+          const elevar=p=>p.clone().setZ(zP+.05);
+          for(const p of [r1,r2])barra(sub,pata,p,elevar(p),.004,false);
+          barra(sub,pata,elevar(r1),elevar(r2),.004,false);
+          const rm=r1.clone().lerp(r2,.5).setZ(zP+.05);
+          barra(sub,resMat,rm.clone().addScaledVector(rv,-.035),rm.clone().addScaledVector(rv,.035),.024,false);
+          ['#f5ad48','#f5ad48','#7a4a25','#d8b45a'].forEach((c,i)=>{
+            const p=rm.clone().addScaledVector(rv,-.022+i*.014);
+            barra(sub,mc(c),p.clone().addScaledVector(rv,-.003),p.clone().addScaledVector(rv,.003),.026,false);
+          });
+          // LED rojo (ánodo, cátodo) con la cúpula por encima de sus patas.
+          const [an,ca]=montaje.piezas.led.map(hueco), lm=an.clone().lerp(ca,.5).add(v(0,.03,.06));
+          for(const p of [an,ca])barra(sub,pata,p,lm.clone().add(v(p===an?-.005:.005,-.01,-.02)),.003,false);
+          mesh(sub,esferaG,led,lm.x,lm.y,lm.z+.02,.016,.016,.016,false);
+          mesh(sub,tuboG,led,lm.x,lm.y,lm.z,.016,.032,.016,false).rotation.x=Math.PI/2;
+          // Potenciómetro de 10 kΩ con la perilla girando según la humedad del suelo.
+          const pots=montaje.piezas.potenciometro.map(hueco), pc=pots[1].clone().add(v(0,.04,.014));
+          for(const p of pots)barra(sub,pata,p,p.clone().add(v(0,.02,.014)),.004,false);
+          pieza(potMat,pc.x,pc.y,pc.z,.1,.075,.03);
+          const perilla=new T.Group(); perilla.userData.dinamico=true; perilla.position.set(pc.x,pc.y,pc.z+.03); sub.add(perilla);
+          mesh(perilla,tuboG,perillaMat,0,0,0,.025,.03,.025,false).rotation.x=Math.PI/2;
+          caja(perilla,marca,0,.013,.016,.006,.022,.004,false);
+          // Cables según montajes[id].cables, con sus colores.
+          const extremo=nombre=>{
+            const p=hueco(nombre); if(p)return {p,s:v(0,0,1)};
+            let m=nombre.match(/^ESP32\.(.+)$/);
+            if(m)return {p:pinesESP[m[1]]?.clone().setZ(zP+.045),s:v(0,0,1)};
+            m=nombre.match(/^OLED\.(.+)$/);
+            if(m)return {p:pinesOLED[m[1]],s:v(0,-1,.5)};
+            m=nombre.match(/^DHT\.(.+)$/);
+            return {p:pinesDHT[m?.[1]],s:v(0,-1,0)};
+          };
+          montaje.cables.forEach(([color,desde,hasta],i)=>{
+            const a=extremo(desde), b=extremo(hasta);
+            if(!a.p||!b.p)throw new Error(`Extremo de cable desconocido: ${desde} → ${hasta}`);
+            matCable[color]??=mc(color==='negro'?'#3d4852':coloresCable[color],{roughness:.45});
+            const l=a.p.distanceTo(b.p);
+            const medio=a.p.clone().lerp(b.p,.5).add(v(0,-.06*l-.01*(i%4),.05+.06*l+.008*(i%5)));
+            const curva=new T.CatmullRomCurve3([a.p,a.p.clone().addScaledVector(a.s,.03),medio,b.p.clone().addScaledVector(b.s,.03),b.p]);
+            mesh(sub,geometry(new T.TubeGeometry(curva,Math.max(16,Math.round(l*48)),.0042,5)),matCable[color],0,0,0,1,1,1,false);
+            for(const e of [a,b]){const f=e.p.clone().addScaledVector(e.s,.012);caja(sub,negro,f.x,f.y,f.z,.009,.009,.009,false);}
+          });
+          const ancla=p=>{const o=new T.Object3D();o.position.copy(p);sub.add(o);return o;};
+          const anclas={
+            esp:ancla(v(espC.x-.2,espC.y+espAlto/2,espC.z)), oled:ancla(v(oX,oY+.09,zP+.03)),
+            proto:ancla(v(x0+AN*PASO-.05,placas.A-.02,zP+.03)), pot:ancla(pc.clone().add(v(0,.04,.04))),
+            led:ancla(lm.clone().add(v(0,.02,.02))), dht:ancla(v(dX,dY+.08,dZ))
+          };
+          return {sub,perilla,anclas};
+        }
+        const variantes=Object.fromEntries(Object.entries(montajes).map(([id,m])=>[id,variante(m)]));
+        const anclas={};
+        const circuito={ grupo, mats, led, anclas, pintarOled, variantes, perillas:Object.values(variantes).map(x=>x.perilla), montaje:null,
+          usar(id){
+            for(const [k,x] of Object.entries(variantes))x.sub.visible=k===id;
+            Object.assign(anclas,variantes[id].anclas); circuito.montaje=id;
+          } };
+        circuito.usar('una');
+        return circuito;
+      }
+
+      function construirDron() {
+        dron = new T.Group(); dron.userData.dinamico=true; miniEstructuras.add(dron);
+        const blanco = mat('#d5e0d8',{metalness:.26,roughness:.32});
+        const piloto = mat('#5dffcf',{emissive:'#28dcb8',emissiveIntensity:4});
+        caja(dron,blanco,0,0,0,.76,.26,.57);
+        mesh(dron,esferaG,negro,0,-.18,.17,.17,.12,.15);
+        const helices=[];
+        for(const x of [-.69,.69])for(const z of [-.59,.59]){
+          barra(dron,blanco,v(0,0,0),v(x,.04,z),.087,false);
+          mesh(dron,tuboG,negro,x,.08,z,.09,.11,.09,false);
+          const helice=new T.Group();helice.position.set(x,.16,z);dron.add(helice);
+          caja(helice,aluminio,0,0,0,.47,.026,.077,false);
+          caja(dron,piloto,x,-.021,z,.104,.04,.08,false);helices.push(helice);
+        }
+        trayectoria = new T.CatmullRomCurve3([v(-14,6,-13),v(-1,7,-15),v(15,9,-9),v(16,7,9),v(3,8,16),v(-14,6.6,11)],true,'catmullrom',.5);
+        // El dron no entra en el mapa de sombras (lo obligaría a redibujarse cada fotograma):
+        // proyecta una sombra de contacto que se desplaza con él.
+        dron.traverse(o=>{o.castShadow=false;});
+        sombraDron=mesh(miniEstructuras,planoG,materialAO,0,.03,0,1.9,1,1.6,false);
+        sombraDron.userData.dinamico=true;
+        return helices;
+      }
+
+      const luzFarolas=construirPueblo();
+      construirHuerta();
+      const { vidrioCultivo, anemometro, deposito, circuito }=construirInvernadero(), helices=construirDron();
+      for (const raiz of [villageContext, lamparas[0], orchard, foco, miniEstructuras, circuito.grupo, ...Object.values(circuito.variantes).map(x=>x.sub)]) fusionar(raiz);
+      const panelesVidrio=[];
+      sceneRoot.traverse(o=>{if(o.isMesh&&o.material===vidrio)panelesVidrio.push(o);});
+      const precompilaVidrio=new T.Mesh(cajaG,vidrioLejano); precompilaVidrio.visible=false; orchard.add(precompilaVidrio);
+      const mapa=$('mapa');
+      mapa.setAttribute('viewBox','-440 -315 790 475');
+      const svg=(tag,attrs)=>{
+        const m=document.createElementNS('http://www.w3.org/2000/svg',tag);
+        for(const [a,b] of Object.entries(attrs)) m.setAttribute(a,b);
+        mapa.append(m); return m;
+      };
+      for(const [w,p] of CALLES)svg('polyline',{points:p.map(q=>aMundo(...q).join(',')).join(' '),fill:'none',stroke:'currentColor','stroke-width':w+3,opacity:'.48'});
+      for(const [x,z,w,d,a] of huellas)svg('rect',{x:x-w/2,y:z-d/2,width:w,height:d,rx:1,fill:'currentColor',transform:`rotate(${-a*180/Math.PI} ${x} ${z})`});
+      svg('polygon',{points:marco.map(p=>p.join(',')).join(' '),fill:'#45b780',stroke:'#9beaaf','stroke-width':4});
+      svg('circle',{cx:0,cy:0,r:10,fill:'#b7f99b',stroke:'#235342','stroke-width':3});
+
+      const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+      const botones = [...document.querySelectorAll('[data-vista]')];
+      const botonesSensor = [...document.querySelectorAll('[data-sensor]')];
+      const ray = new T.Raycaster(), mouse = new T.Vector2(), hitList = sensores.map(s=>s.hit);
+      const startP=v(),startT=v(),destinoP=v(),destinoT=v(), pivotAnterior=v(),pivotActual=v(),deltaPivot=v(),
+        proyectado=v(), posDron=v(), rumbo=v(), origen=v(), centroInv=v();
+      let vidrioCercano=true;
+      const tip=$('sensor-tip'), clock=new T.Clock();
+      let vista='pueblo', enTransicion=false, interactuando=false, rotacion=!reduce.matches,
+        noche=false, trans=null, intro=null, selected=null, hover=null, toca=null, telemetria,
+        pausaHasta=0, tiempo=0, proximaMuestra=0, ultimaPlanta=0, ultimaSombra=-1, medida=null, frameMS=16.7, resolucion=1, lento=0,
+        circuitoActivo=false, viento=10, actual=null;
+      const resPorVista={};
+
+      function marcar(id, texto=VISTAS[id].texto) {
+        vista=id;
+        const res=resPorVista[id]??1;
+        if(res!==resolucion){resolucion=res;if(medida)ajustar();}
+        lento=0;
+        $('etapa').textContent=texto;
+        viewport.dataset.vista=id;
+        botones.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.vista===id)));
+      }
+      // En pantallas estrechas (retrato) se aleja la cámara para conservar el encuadre horizontal.
+      function alejamiento(id){
+        if(!camera||id==='interior')return 1;
+        const f=clamp(.965/camera.aspect,1,id==='circuito'?1.45:1.9);
+        return f;
+      }
+      function puntos(id, p, t) {
+        p.fromArray(VISTAS[id].p);t.fromArray(VISTAS[id].t);
+        const f=alejamiento(id);
+        if(f!==1)p.sub(t).multiplyScalar(f).add(t);
+        p.applyAxisAngle(T.Object3D.DEFAULT_UP,sceneRoot.rotation.y);
+        t.applyAxisAngle(T.Object3D.DEFAULT_UP,sceneRoot.rotation.y);
+      }
+      function encuadrar(id, suave=true) {
+        intro=null;
+        marcar(id);
+        pausaHasta=tiempo+5;
+        startP.copy(camera.position);startT.copy(controls.target);
+        const previoDamping=controls.enableDamping;
+        controls.enableDamping=false;
+        controls.update();
+        camera.position.copy(startP);controls.target.copy(startT);
+        controls.update();controls.enableDamping=previoDamping;
+        puntos(id,destinoP,destinoT);
+        if(!suave||reduce.matches){
+          camera.position.copy(destinoP);controls.target.copy(destinoT);controls.update();
+          trans=null;enTransicion=false;
+        }else{
+          trans={inicio:tiempo,duracion:1.15};
+          enTransicion=true;
+        }
+      }
+      function iniciarIntro(){
+        puntos('pueblo',camera.position,controls.target); controls.update();
+        marcar('pueblo');intro={inicio:tiempo};enTransicion=true;
+      }
+      const tramos=[
+        {a:'pueblo',b:'pueblo',hasta:.75,id:'pueblo'},
+        {a:'pueblo',b:'ubicacion',hasta:2.55,id:'ubicacion'},
+        {a:'ubicacion',b:'huerta',hasta:5,id:'huerta'}
+      ];
+      function cinematica() {
+        if(intro){
+          const reloj=tiempo-intro.inicio;
+          const i=tramos.findIndex(seg=>reloj<seg.hasta);
+          if(i===-1){
+            intro=null; enTransicion=false; marcar('huerta'); puntos('huerta',camera.position,controls.target);return;
+          }
+          const {a,b,hasta,id}=tramos[i],desde=i?tramos[i-1].hasta:0;
+          const u=ease((reloj-desde)/(hasta-desde));
+          if(vista!==id)marcar(id);
+          puntos(a,startP,startT);puntos(b,destinoP,destinoT);
+          camera.position.copy(startP).lerp(destinoP,u);controls.target.copy(startT).lerp(destinoT,u);
+        }else if(trans){
+          const u=clamp((tiempo-trans.inicio)/trans.duracion,0,1);
+          camera.position.copy(startP).lerp(destinoP,ease(u));controls.target.copy(startT).lerp(destinoT,ease(u));
+          if(u===1){trans=null;enTransicion=false;}
+        }
+      }
+      function pausar(){
+        intro=null;trans=null;enTransicion=false;pausaHasta=tiempo+5;
+      }
+      controls.addEventListener('start',()=>{interactuando=true;pausar();});
+      controls.addEventListener('end',()=>{interactuando=false;pausaHasta=tiempo+5;});
+      botones.forEach(b=>{b.disabled=false;b.onclick=()=>{
+        if(circuitoActivo&&b.dataset.vista!=='interior')fijarCircuito(false,false);
+        encuadrar(b.dataset.vista);
+      };});
+      $('rotar').disabled=false;
+      $('rotar').setAttribute('aria-pressed',String(rotacion));
+      $('rotar').onclick=()=>{rotacion=!rotacion;$('rotar').setAttribute('aria-pressed',String(rotacion));};
+      const cambioMovimiento=()=>{
+        controls.enableDamping=!reduce.matches;
+        if(reduce.matches){
+          rotacion=false;$('rotar').setAttribute('aria-pressed','false');
+          if(enTransicion)encuadrar(vista,false);
+        }
+      };
+      reduce.addEventListener('change',cambioMovimiento); cambioMovimiento();
+      // Día/noche. Se fija con la hora simulada; el botón la invierte hasta que se cambie de hora.
+      // Intensidad en vez de visible para las luces: cambiar su número recompilaría los shaders.
+      let nocheForzada=null;
+      function aplicarNoche(n){
+        noche=n;
+        $('noche').setAttribute('aria-pressed',String(noche));
+        vidrioCultivo.emissiveIntensity=noche?14:0;
+        luzFarolas.emissiveIntensity=noche?5:0;
+        lucesCultivo.forEach(l=>{l.intensity=noche?21:0;});
+        lamparas.forEach(l=>{l.visible=noche;});
+        tiras.forEach(l=>{l.visible=noche;});
+      }
+      const tono=new T.Color(), cieloBase=new T.Color('#827258'), cieloHelada=new T.Color('#9db3c9');
+      const factorCielo={despejado:1,nubes:.62,lluvia:.42,nieve:.5};
+      // Sol, cielo y niebla según la hora simulada (altura y azimut reales a 40,8° N) y la previsión.
+      // En modo circuito se atenúa la escena para que destaquen los componentes.
+      function aplicarAmbiente(){
+        const a=actual;
+        const n=nocheForzada??a.amb.noche, nub=factorCielo[a.amb.cielo]??1, k=circuitoActivo?.32:1;
+        if(n!==noche)aplicarNoche(n);
+        if(n){
+          scene.background.set('#121e35'); scene.fog.color.set('#17233b'); scene.fog.density=.0011;
+          cielo.color.set('#8fafff'); cielo.intensity=.7*k;
+          sol.color.set('#879fe8'); sol.intensity=.52*k; sol.position.set(-58,42,48);
+          scene.environmentIntensity=.24*k;
+        }else{
+          const alt=a.sol.altura, t=clamp(alt/42,0,1);
+          const el=Math.max(alt,9)*Math.PI/180, az=a.sol.azimut*Math.PI/180;
+          // Norte = -Z, este = +X: azimut desde el norte en sentido horario.
+          sol.position.set(Math.sin(az)*Math.cos(el),Math.sin(el),-Math.cos(az)*Math.cos(el)).multiplyScalar(88);
+          sol.color.set('#ffbf7c').lerp(tono.set('#fff3e1'),t);
+          sol.intensity=(2.3+.45*t)*nub*k;
+          cielo.color.set('#fff1d2'); cielo.intensity=2.1*(.72+.28*nub)*k;
+          scene.background.set('#b6a58c').lerp(tono.set('#b3bab0'),t*.55).lerp(tono.set('#8f9493'),1-nub);
+          scene.fog.color.copy(scene.background);
+          scene.fog.density=a.amb.cielo==='lluvia'||a.amb.cielo==='nieve'?.0024:a.amb.cielo==='nubes'?.0015:.0011;
+          scene.environmentIntensity=.65*(.6+.4*nub)*k;
+        }
+        cielo.groundColor.copy(a.lecturas.helada?cieloHelada:cieloBase);
+        if(a.lecturas.helada&&!n)scene.fog.color.lerp(tono.set('#c9d8e6'),.5);
+        renderer.shadowMap.needsUpdate=true;
+      }
+      $('noche').onclick=()=>{
+        nocheForzada=!noche;
+        aplicarAmbiente();
+        actualizarTelemetria();
+      };
+      aplicarNoche(false);
+      function zoom(factor){
+        pausar();
+        proyectado.copy(camera.position).sub(controls.target);
+        proyectado.setLength(clamp(proyectado.length()*factor,controls.minDistance,controls.maxDistance));
+        camera.position.copy(controls.target).add(proyectado);controls.update();
+      }
+      $('mas').disabled=$('menos').disabled=false;
+      $('mas').onclick=()=>zoom(.83);$('menos').onclick=()=>zoom(1/.83);
+      canvas.addEventListener('keydown',e=>{
+        if(e.key==='+'||e.key==='='||e.key==='-'){e.preventDefault();zoom(e.key==='-'?1.18:.85);return;}
+        const k={ArrowLeft:[-.12,0],ArrowRight:[.12,0],ArrowUp:[0,-.09],ArrowDown:[0,.09]}[e.key];
+        if(!k)return;
+        e.preventDefault();pausar();
+        const esferas=new T.Spherical().setFromVector3(proyectado.copy(camera.position).sub(controls.target));
+        esferas.theta+=k[0];esferas.phi=clamp(esferas.phi+k[1],controls.minPolarAngle,controls.maxPolarAngle);
+        camera.position.copy(controls.target).add(proyectado.setFromSpherical(esferas));controls.update();
+      });
+
+      const formato = new Intl.NumberFormat('es-ES',{maximumFractionDigits:1});
+      const elem=(tag,attrs={},...hijos)=>{
+        const e=document.createElement(tag);
+        for(const [k,val] of Object.entries(attrs))if(val!==false&&val!=null)e.setAttribute(k,val===true?'':String(val));
+        e.append(...hijos);return e;
+      };
+      const texto=(id,t)=>{const e=$(id);if(e.textContent!==t)e.textContent=t;};
+
+      // ───────── Simulación por horas sobre el propio render ─────────
+      // Cada hora de la línea de tiempo se simula en orden: el controlador real (simulador.mjs) decide
+      // ventilación y riego con histéresis respecto a la hora anterior, y la humedad del suelo y el
+      // depósito evolucionan con ese riego. Suposiciones del modelo (no medidas):
+      //  · Sin AEMET, la temperatura exterior sigue una curva típica del mes en Segovia
+      //    (media mensual ± 6,5 °C, mínimo a las 4 h y máximo a las 16 h) y el viento sube por la tarde.
+      //  · Invernadero = exterior + 2,5 °C + hasta 11 °C con sol pleno; HR baja al calentarse.
+      //  · El suelo pierde 0,5–3,7 puntos/h según la radiación y gana 7 por hora de goteo;
+      //    cada hora de goteo consume un 1,8 % del depósito.
+      const MEDIAS=[4,5,8,10,14,19,22,22,18,13,8,5];
+      const ESCENARIOS={tiempo:{},calor:{tempInterior:33},viento:{tempInterior:33,viento:48},
+        helada:{tempExterior:-2,helada:true},seco:{humedadSuelo:24},tanque:{humedadSuelo:24,nivel:12}};
+      const formatoHora=new Intl.DateTimeFormat('es-ES',{timeZone:'Europe/Madrid',weekday:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+      let prevision=null, horas=[], horasSim=[], indice=0, claveAhora='', escenario='tiempo', manual={},
+        umbrales={...sim.umbralesIniciales}, siguiendoAhora=true, reproduccion=null, muestraEsp=null, muestraEn=0, claveAmbiente='';
+      const redondeo=(x,d=1)=>Math.round(x*10**d)/10**d;
+
+      function construirHoras(){
+        const ahora=reloj.horaLocal()+':00';
+        claveAhora=ahora;
+        const futuras=prevision?.tramos.filter(t=>t.fechaHora>=ahora).slice(0,48)??[];
+        if(futuras.length>=6){
+          horas=futuras.map(t=>({fechaHora:t.fechaHora,fecha:reloj.fechaDeHoraLocal(t.fechaHora),tramo:t}));
+        }else{
+          const hoy=ahora.slice(0,10);
+          horas=Array.from({length:24},(_,h)=>{
+            const fechaHora=`${hoy}T${String(h).padStart(2,'0')}:00`;
+            return {fechaHora,fecha:reloj.fechaDeHoraLocal(fechaHora),tramo:null};
+          });
+        }
+        const r=$('hora');r.max=String(horas.length-1);
+        texto('aviso-tiempo',horas[0].tramo
+          ?`Previsión AEMET (elaborada ${prevision.elaborado?formatoHora.format(new Date(prevision.elaborado)):'hoy'}) para las próximas ${horas.length} h.`
+          :'Sin previsión de AEMET: la línea de tiempo usa una curva típica del mes.');
+      }
+      const indiceAhora=()=>Math.max(0,horas.findIndex(h=>h.fechaHora===claveAhora));
+      function climaTipico(fechaHora){
+        const h=Number(fechaHora.slice(11,13)), mes=Number(fechaHora.slice(5,7))-1;
+        const tempExterior=MEDIAS[mes]+6.5*Math.cos((h-16)/24*2*Math.PI);
+        return {tempExterior,viento:7+9*Math.max(0,Math.sin((h-9)/24*2*Math.PI)),helada:tempExterior<=0};
+      }
+      function espVigente(){return muestraEsp&&serie.muestraVigente(muestraEsp,muestraEn)?muestraEsp:null;}
+      // Devuelve la serie simulada; lanza RangeError si una lectura o umbral manual no es válido.
+      function simular(man=manual,umb=umbrales){
+        let suelo=50, nivel=72, anterior={};
+        const ahoraI=indiceAhora(), esp=espVigente();
+        return horas.map((h,i)=>{
+          const sol=reloj.posicionSolar(h.fecha);
+          const amb=reloj.ambienteLocal('auto',h.fecha,h.tramo);
+          const base=h.tramo?reloj.aplicarTiempo(h.tramo):climaTipico(h.fechaHora);
+          const solarF=Math.max(0,Math.sin(sol.altura*Math.PI/180))*(factorCielo[amb.cielo]??1);
+          const ti=base.tempExterior+2.5+11*solarF;
+          const l={tempInterior:redondeo(ti),tempExterior:redondeo(base.tempExterior),
+            humedadAire:Math.round(clamp(90-2*(ti-12)+(amb.cielo==='lluvia'?8:0),30,96)),viento:Math.round(base.viento),
+            helada:base.helada,ph:6.4,humedadSuelo:Math.round(suelo),nivel:Math.round(nivel),...ESCENARIOS[escenario],...man};
+          const real=esp&&i===ahoraI;
+          if(real){
+            if(esp.tempInterior!=null)l.tempInterior=esp.tempInterior;
+            if(esp.humedadAire!=null)l.humedadAire=esp.humedadAire;
+            if(esp.sueloSimulado!=null)l.humedadSuelo=esp.sueloSimulado;
+          }
+          const estado=sim.evaluarSimulacion(l,umb,anterior);
+          anterior=estado;
+          suelo=clamp(l.humedadSuelo-(.5+3.2*solarF)+(estado.riego?7:0),0,100);
+          nivel=clamp(l.nivel-(estado.riego?1.8:0),0,100);
+          return {...h,lecturas:l,estado,amb,sol,solarF,real,esp:real?esp:null};
+        });
+      }
+      function refrescar(man=manual,umb=umbrales){
+        try{
+          horasSim=simular(man,umb);
+        }catch(error){
+          if(!(error instanceof RangeError))throw error;
+          $('error-sim').textContent=error.message;$('error-sim').hidden=false;
+          return false;
+        }
+        manual=man;umbrales=umb;$('error-sim').hidden=true;
+        mostrar();
+        return true;
+      }
+      function fijarIndice(i){
+        indice=clamp(i,0,horas.length-1);
+        nocheForzada=null;
+        mostrar();
+      }
+      function mostrar(){
+        actual=horasSim[indice];
+        const {lecturas:l,estado:e,amb}=actual;
+        const clave=`${indice}|${amb.noche}|${amb.cielo}|${l.helada}|${nocheForzada}`;
+        if(clave!==claveAmbiente){claveAmbiente=clave;aplicarAmbiente();}
+        viento=l.viento;
+        // Reloj
+        const r=$('hora');
+        if(Number(r.value)!==indice)r.value=String(indice);
+        const etiqueta=`${formatoHora.format(actual.fecha)}${indice===indiceAhora()?' · ahora':''}`;
+        r.setAttribute('aria-valuetext',`${etiqueta}, ${amb.noche?'noche':amb.cielo}, ${formato.format(l.tempExterior)} °C fuera`);
+        texto('hora-etiqueta',etiqueta);
+        texto('hora-fuente',actual.real?'ESP32 en vivo':actual.tramo?`AEMET · ${amb.cielo}`:'Curva típica');
+        $('ahora').setAttribute('aria-pressed',String(siguiendoAhora));
+        // Estado del controlador
+        texto('e-vent',e.ventilacion?'Ventanas abiertas':'Ventanas cerradas');texto('e-vent-m',e.motivoVentilacion);
+        texto('e-riego',e.riego?'Goteo activo':'Goteo en pausa');texto('e-riego-m',e.motivoRiego);
+        texto('e-dep',`${l.nivel} %`);texto('e-dep-m',e.alertaDeposito?'Por debajo del mínimo: goteo bloqueado.':'Nivel suficiente.');
+        $('e-vent-caja').dataset.activo=String(e.ventilacion);
+        $('e-riego-caja').dataset.activo=String(e.riego);
+        $('e-dep-caja').dataset.alerta=String(e.alertaDeposito);
+        // Formulario: refleja la hora salvo el campo que se está editando.
+        for(const [k] of Object.entries(sim.camposLectura)){
+          const inp=formSim.elements[k];
+          if(inp!==document.activeElement)inp.value=String(l[k]);
+        }
+        formSim.elements.helada.checked=l.helada;
+        // Depósito 3D
+        const hNivel=Math.max(.01,l.nivel/100*1.8);
+        deposito.columna.scale.y=hNivel;deposito.columna.position.y=hNivel/2;
+        deposito.material.color.set(e.alertaDeposito?'#ffb347':'#67d9f9');
+        deposito.material.emissive.set(e.alertaDeposito?'#d27a18':'#18a9d2');
+        pintarCultivos();
+        actualizarTelemetria();
+        actualizarCircuito();
+      }
+      function actualizarTelemetria() {
+        if(!actual)return;
+        const {lecturas:l,estado:e,amb,solarF}=actual;
+        const j=Math.sin(tiempo*.5)*.15;
+        const radiacion=Math.round(1000*solarF);
+        telemetria={ interior:l.tempInterior+j, exterior:l.tempExterior+j*.6, suelo:l.humedadSuelo, aire:l.humedadAire,
+          co2:e.ventilacion?430:amb.noche?720:Math.round(560-120*solarF+j*20), radiacion, solar:1.84*radiacion/1000,
+          riego:e.riego, viento:l.viento };
+        for(const [id,unit] of Object.entries({interior:'°C',exterior:'°C',suelo:'%',aire:'%',co2:'ppm',radiacion:'W/m²',viento:'km/h'}))
+          texto(`m-${id}`,`${formato.format(telemetria[id])} ${unit}`);
+        texto('m-deposito',`${l.nivel} %`);
+        $('m-deposito-caja').dataset.alerta=String(e.alertaDeposito);
+        texto('m-solar',`Solar · ${formato.format(telemetria.solar)} kW`);
+        texto('m-riego',e.riego?'Goteo activo':e.alertaDeposito?'Bloqueado: depósito':l.helada?'Bloqueado: helada':'Goteo en pausa');
+        texto('m-ventilacion',e.ventilacion?'Abiertas':'Cerradas');
+        texto('hud-resumen',`${formato.format(l.tempInterior)} °C · suelo ${l.humedadSuelo} %${e.riego?' · riego':''}`);
+        const origenEsp=Boolean(actual.real);
+        $('origen').dataset.origen=origenEsp?'esp32':'sim';
+        texto('origen',origenEsp?'ESP32':'SIMULADA');
+        pintarSensor();
+      }
+
+      // Línea de tiempo y escenarios
+      const formSim=$('sim-form');
+      function pintarRegla(){
+        const n=horasSim.length-1||1;
+        const paradas=horasSim.map((h,i)=>{
+          const c=h.amb.noche?'#25304d':`hsl(${38+8*h.solarF} ${45+25*h.solarF}% ${30+36*h.solarF}%)`;
+          return `${c} ${redondeo(i/n*100)}%`;
+        });
+        $('hora').style.background=`linear-gradient(90deg,${paradas.join(',')})`;
+      }
+      function reconstruir(conservar=true){
+        const previa=conservar?horas[indice]?.fechaHora:null;
+        construirHoras();
+        if(!refrescar()){manual={};refrescar();}
+        const i=horas.findIndex(h=>h.fechaHora===previa);
+        fijarIndice(siguiendoAhora||i<0?indiceAhora():i);
+        pintarRegla();
+      }
+      $('hora').addEventListener('input',e=>{
+        siguiendoAhora=false;detenerReproduccion();fijarIndice(Number(e.target.value));
+      });
+      function detenerReproduccion(){
+        clearInterval(reproduccion);reproduccion=null;
+        const b=$('reproducir');b.setAttribute('aria-pressed','false');b.textContent='▶';b.setAttribute('aria-label','Reproducir el día');
+      }
+      $('reproducir').onclick=()=>{
+        if(reproduccion){detenerReproduccion();return;}
+        siguiendoAhora=false;
+        const b=$('reproducir');b.setAttribute('aria-pressed','true');b.textContent='❚❚';b.setAttribute('aria-label','Pausar la reproducción');
+        reproduccion=setInterval(()=>fijarIndice((indice+1)%horas.length),1100);
+      };
+      $('ahora').onclick=()=>{siguiendoAhora=true;detenerReproduccion();fijarIndice(indiceAhora());};
+      const chips=[...document.querySelectorAll('[data-escenario]')];
+      function marcarEscenario(id){
+        escenario=id==='personalizado'?escenario:id;
+        chips.forEach(c=>c.setAttribute('aria-pressed',String(c.dataset.escenario===id)));
+        $('linea').querySelector('[data-escenario=personalizado]').hidden=id!=='personalizado';
+      }
+      chips.forEach(c=>{c.onclick=()=>{
+        if(c.dataset.escenario==='personalizado')return;
+        const previo=escenario;escenario=c.dataset.escenario;
+        if(refrescar({},umbrales)){marcarEscenario(escenario);pintarRegla();}else escenario=previo;
+      };});
+      // Formulario de lecturas y umbrales generado desde simulador.mjs.
+      for(const [defs,destino] of [[sim.camposLectura,'campos-lectura'],[sim.camposUmbral,'campos-umbral']])
+        for(const [k,[nombre,unidad,min,max]] of Object.entries(defs))
+          $(destino).append(elem('label',{},`${nombre} (${unidad})`,elem('input',{type:'number',name:k,min,max,step:'any',inputmode:'decimal',required:true})));
+      for(const [k] of Object.entries(sim.camposUmbral))formSim.elements[k].value=String(umbrales[k]);
+      formSim.addEventListener('submit',e=>e.preventDefault());
+      formSim.addEventListener('input',e=>{
+        const {name}=e.target;
+        if(name in sim.camposUmbral){
+          refrescar(manual,{...umbrales,[name]:e.target.value===''?NaN:Number(e.target.value)})&&pintarRegla();
+        }else if(name in sim.camposLectura||name==='helada'){
+          const valor=name==='helada'?e.target.checked:e.target.value===''?NaN:Number(e.target.value);
+          if(refrescar({...manual,[name]:valor},umbrales)){marcarEscenario('personalizado');pintarRegla();}
+        }
+      });
+      async function cargarTiempo(){
+        const b=$('cargar-tiempo');b.disabled=true;texto('aviso-tiempo','Consultando la previsión de AEMET…');
+        try{
+          const r=await fetch('/api/tiempo/ituero-y-lama',{headers:{accept:'application/json'}});
+          if(!r.ok)throw new Error(r.status===503?'el servidor no tiene AEMET_API_KEY':`respuesta ${r.status}`);
+          const datos=await r.json();
+          if(!Array.isArray(datos.tramos))throw new Error('respuesta sin tramos');
+          prevision=datos;
+          reconstruir();
+          if(!horas[0].tramo)texto('aviso-tiempo','AEMET no devolvió horas futuras: se usa la curva típica del mes.');
+        }catch(error){
+          reconstruir();
+          texto('aviso-tiempo',`Sin previsión de AEMET (${error.message}): la línea de tiempo usa una curva típica del mes.`);
+        }finally{b.disabled=false;}
+      }
+      $('cargar-tiempo').onclick=cargarTiempo;
+
+      // ───────── Circuito ESP32 sobre el invernadero ─────────
+      const capaEtiquetas=$('etiquetas');
+      const etiquetas=[
+        ['esp','ESP32 DevKit','USB · 115200 baudios · 3V3','#5ff4dc'],
+        ['oled','OLED SSD1306','I²C · SDA 21 · SCL 22','#7fb4ff'],
+        ['dht','DHT11','GPIO 27 · temperatura y HR','#8ef08a'],
+        ['pot','Potenciómetro 10 kΩ','GPIO 34 · simula el suelo','#ffd166'],
+        ['led','LED + R1 330 Ω','GPIO 25 · riego sin bomba','#ff6b5a'],
+        ['proto','Protoboard','+ 3V3 · − GND','#e8e2cf']
+      ].map(([id,nombre,detalle,c])=>{
+        const em=elem('em',{},'—'), el=elem('div',{class:'etiqueta'},elem('b',{},nombre),elem('span',{},detalle),em);
+        el.style.setProperty('--c',c);capaEtiquetas.append(el);
+        return {id,el,em,x:0,y:0,w:0,h:0};
+      });
+      function ledEncendido(){return actual?.esp?actual.esp.solicitudRiego:Boolean(actual?.estado.riego);}
+      function actualizarCircuito(){
+        if(!actual)return;
+        const l=actual.lecturas, on=ledEncendido();
+        circuito.led.emissiveIntensity=on?6:circuitoActivo?.15:0;
+        for(const p of circuito.perillas)p.rotation.z=(.5-l.humedadSuelo/100)*4.7;
+        if(!circuitoActivo)return;
+        const val={esp:actual.real?'Conectado · datos reales':'Simulación',oled:'Mostrando lecturas',
+          dht:`${formato.format(l.tempInterior)} °C · ${l.humedadAire} % HR`,pot:`${l.humedadSuelo} % suelo`,
+          led:on?'Encendido · regar':'Apagado',proto:actual.estado.alertaDeposito?'Depósito bajo':'Alimentación OK'};
+        for(const t of etiquetas)if(t.em.textContent!==val[t.id])t.em.textContent=val[t.id];
+        circuito.pintarOled(['SmartHuerta',`T ${l.tempInterior.toFixed(1)}C H ${l.humedadAire}%`,`Suelo ${l.humedadSuelo}%`,on?'RIEGO SOLICITADO':'SIN BOMBA: LED']);
+      }
+      function fijarCircuito(on,mover=true){
+        circuitoActivo=on;
+        circuito.grupo.visible=on;
+        viewport.dataset.circuito=String(on);
+        $('ver-circuito').setAttribute('aria-pressed',String(on));
+        capaEtiquetas.hidden=!on;
+        for(const m of circuito.mats)m.emissiveIntensity=on?.4:0;
+        claveAmbiente='';aplicarAmbiente();
+        actualizarCircuito();
+        if(on){
+          for(const t of etiquetas){t.w=t.el.offsetWidth;t.h=t.el.offsetHeight;}
+          if(mover)encuadrar('circuito');
+        }else if(mover&&vista==='circuito')encuadrar('interior');
+      }
+      $('ver-circuito').onclick=()=>fijarCircuito(!circuitoActivo);
+      // Proyecta las anclas 3D a pantalla y separa las etiquetas que se solapan.
+      function ubicarEtiquetas(){
+        if(!circuitoActivo||!medida)return;
+        const visibles=[];
+        for(const t of etiquetas){
+          circuito.anclas[t.id].getWorldPosition(proyectado).project(camera);
+          const dentro=proyectado.z<1&&Math.abs(proyectado.x)<1.02&&Math.abs(proyectado.y)<1.02;
+          if(!dentro){if(!t.el.hidden)t.el.hidden=true;continue;}
+          if(t.el.hidden){t.el.hidden=false;t.w=t.el.offsetWidth;t.h=t.el.offsetHeight;}
+          t.x=(proyectado.x+1)*medida.w/2+6;t.y=(1-proyectado.y)*medida.h/2-t.h-6;
+          visibles.push(t);
+        }
+        visibles.sort((a,b)=>a.y-b.y);
+        for(let i=0;i<visibles.length;i++)for(let k=0;k<i;k++){
+          const a=visibles[k],b=visibles[i];
+          if(b.x<a.x+a.w+4&&a.x<b.x+b.w+4&&b.y<a.y+a.h+4)b.y=a.y+a.h+4;
+        }
+        for(const t of visibles){
+          const x=clamp(t.x,4,medida.w-t.w-4),y=clamp(t.y,4,medida.h-t.h-4);
+          t.el.style.transform=`translate(${Math.round(x)}px,${Math.round(y)}px)`;
+        }
+      }
+
+      // ───────── Panel: simulación, ESP32 y cultivos ─────────
+      const cajon=$('cajon'), pestanas=['t-sim','t-esp','t-cultivos'].map($);
+      function abrirCajon(on){
+        cajon.hidden=!on;$('abrir-panel').setAttribute('aria-pressed',String(on));
+        if(on)pestanas.find(p=>p.getAttribute('aria-selected')==='true').focus();
+      }
+      $('abrir-panel').onclick=()=>abrirCajon(cajon.hidden);
+      $('cerrar-panel').onclick=()=>{abrirCajon(false);$('abrir-panel').focus();};
+      function elegirPestana(t){
+        for(const p of pestanas){
+          const s=p===t;p.setAttribute('aria-selected',String(s));p.tabIndex=s?0:-1;
+          $(p.getAttribute('aria-controls')).hidden=!s;
+        }
+        t.focus();
+      }
+      pestanas.forEach((p,i)=>{
+        p.onclick=()=>elegirPestana(p);
+        p.onkeydown=e=>{
+          const d={ArrowRight:1,ArrowLeft:-1,Home:-i,End:pestanas.length-1-i}[e.key];
+          if(d==null)return;
+          e.preventDefault();elegirPestana(pestanas[(i+d+pestanas.length)%pestanas.length]);
+        };
+      });
+      cajon.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){e.stopPropagation();abrirCajon(false);$('abrir-panel').focus();}
+      });
+      // Cultivos seleccionados y su etapa (se recuerdan en el navegador).
+      const CLAVE_CULTIVOS='smarthuerta:cultivos-v1';
+      let cultivos=[{id:'tomate',etapa:'crecimiento'}];
+      try{
+        const g=JSON.parse(localStorage.getItem(CLAVE_CULTIVOS));
+        if(Array.isArray(g))cultivos=g.filter(c=>perfiles[c?.id]&&['crecimiento','produccion'].includes(c.etapa));
+      }catch{/* sin almacenamiento: se usan los valores por defecto */}
+      function guardarCultivos(){try{localStorage.setItem(CLAVE_CULTIVOS,JSON.stringify(cultivos));}catch{/* opcional */}}
+      for(const [id,p] of Object.entries(perfiles)){
+        const actualC=cultivos.find(c=>c.id===id);
+        const casilla=elem('input',{type:'checkbox',checked:Boolean(actualC)});
+        const etapa=elem('select',{'aria-label':`Etapa de ${p.nombre}`},
+          elem('option',{value:'crecimiento'},'Crecimiento'),elem('option',{value:'produccion'},'Producción'));
+        etapa.value=actualC?.etapa??'crecimiento';etapa.disabled=!actualC;
+        const cambio=()=>{
+          cultivos=cultivos.filter(c=>c.id!==id);
+          if(casilla.checked)cultivos.push({id,etapa:etapa.value});
+          etapa.disabled=!casilla.checked;guardarCultivos();pintarCultivos();pintarConsejosSerie();
+        };
+        casilla.onchange=etapa.onchange=cambio;
+        $('cultivos-opciones').append(elem('div',{class:'seleccion-cultivo'},elem('label',{class:'check'},casilla,p.nombre),etapa));
+      }
+      function pintarConsejos(ul,lista,vacio){
+        const items=lista.length?lista.map(r=>elem('li',{},elem('strong',{},`${perfiles[r.cultivo].nombre} · ${r.titulo}. `),r.motivo))
+          :[elem('li',{},vacio)];
+        ul.replaceChildren(...items);
+      }
+      let firmaCultivos='';
+      function pintarCultivos(){
+        if(!actual)return;
+        const l=actual.lecturas;
+        const firma=JSON.stringify([cultivos,l,actual.estado.riego,actual.estado.alertaDeposito]);
+        if(firma===firmaCultivos)return;
+        firmaCultivos=firma;
+        pintarConsejos($('consejos-sim'),recomendar({cultivos,modo:'simulacion',lecturas:l,estado:actual.estado}),
+          cultivos.length?'Sin avisos para esta hora.':'Selecciona al menos un cultivo.');
+        const fichas=cultivos.map(({id})=>{
+          const p=perfiles[id];
+          const tarjeta=(titulo,valor,ref)=>{
+            const estado=evaluarRango(valor,ref);
+            const texto={bajo:'Por debajo',alto:'Por encima','en-rango':'En rango','sin-referencia':'Sin referencia'}[estado];
+            return elem('div',{class:'ficha','data-estado':estado},elem('h3',{},titulo),
+              elem('p',{},ref?`${formato.format(valor)} · ${texto} (${ref.minimo}–${ref.maximo} ${ref.unidad})`:'Sin rango de referencia fiable.'),
+              ref?elem('p',{class:'nota'},ref.contexto,' ',elem('a',{href:ref.url,target:'_blank',rel:'noopener'},ref.fuente)):'');
+          };
+          return elem('section',{class:'fichas-cultivo'},elem('h3',{},p.nombre),elem('div',{class:'fichas'},
+            tarjeta('Temperatura interior',l.tempInterior,p.temperatura),
+            tarjeta('Humedad del aire',l.humedadAire,p.humedadAire),
+            tarjeta('pH del suelo',l.ph,p.ph),
+            elem('div',{class:'ficha'},elem('h3',{},'Humedad del suelo'),elem('p',{},p.suelo,' ',elem('a',{href:p.sueloUrl,target:'_blank',rel:'noopener'},'Fuente')))));
+        });
+        $('ficha').replaceChildren(...fichas);
+      }
+      // ESP32 por Web Serial: sus lecturas sustituyen a las simuladas en la hora actual.
+      let puerto=null, lector=null, tuberia=null;
+      // CP210x (DOIT DevKit V1) y CH340, el otro conversor USB-serie habitual en estas placas.
+      const FILTROS_USB=[{usbVendorId:0x10c4,usbProductId:0xea60},{usbVendorId:0x1a86}];
+      function pintarConsejosSerie(){
+        const m=espVigente();
+        pintarConsejos($('consejos-serie'),m?recomendar({cultivos,modo:'seguimiento',
+          lecturas:{tempInterior:m.tempInterior??NaN,humedadAire:m.humedadAire??NaN},estado:{}}):[],
+          m?'Sin avisos con las lecturas actuales.':'Conecta el ESP32 para recibir recomendaciones con datos reales.');
+      }
+      function recibirMuestra(m){
+        const nueva=!espVigente();
+        muestraEsp=m;muestraEn=Date.now();
+        texto('estado-serie',`Recibiendo datos del ESP32 · ${new Date().toLocaleTimeString('es-ES')}.`);
+        const dl=$('lecturas-serie');dl.hidden=false;
+        const v=(x,u)=>x==null?'—':`${formato.format(x)} ${u}`;
+        dl.replaceChildren(...[['Temperatura',v(m.tempInterior,'°C')],['Humedad del aire',v(m.humedadAire,'% HR')],
+          ['Suelo (potenciómetro)',v(m.sueloSimulado,'%')],['Solicitud de riego',m.solicitudRiego?'Sí · LED encendido':'No']]
+          .map(([dt,dd])=>elem('div',{},elem('dt',{},dt),elem('dd',{},dd))));
+        pintarConsejosSerie();
+        if(nueva&&!siguiendoAhora){siguiendoAhora=true;detenerReproduccion();indice=indiceAhora();}
+        refrescar();
+      }
+      async function conectarSerie(previo=null){
+        if(!('serial' in navigator)){texto('estado-serie','Este navegador no admite Web Serial: usa Chrome o Edge de escritorio.');return;}
+        try{
+          puerto=previo??await navigator.serial.requestPort({filters:FILTROS_USB});
+          await puerto.open({baudRate:115200});
+        }catch(error){
+          puerto=null;
+          texto('estado-serie',error.name==='NotFoundError'?'No se seleccionó ningún puerto.':`No se pudo abrir el puerto: ${error.message}`);
+          return;
+        }
+        $('conectar-serie').disabled=true;$('cerrar-serie').disabled=false;
+        texto('estado-serie','Conectado. Esperando datos del ESP32…');
+        const decodificador=new TextDecoderStream();
+        tuberia=puerto.readable.pipeTo(decodificador.writable).catch(()=>{});
+        lector=decodificador.readable.getReader();
+        const d=serie.crearDecodificadorSerie(recibirMuestra);
+        try{
+          for(;;){const {value,done}=await lector.read();if(done)break;d.agregar(value);}
+        }catch(error){
+          texto('estado-serie',`Se interrumpió la conexión: ${error.message}`);
+        }finally{
+          lector.releaseLock();lector=null;
+          await tuberia;
+          try{await puerto?.close();}catch{/* ya cerrado */}
+          puerto=null;$('conectar-serie').disabled=false;$('cerrar-serie').disabled=true;
+          if(!$('estado-serie').textContent.startsWith('Se interrumpió'))texto('estado-serie','Desconectado.');
+        }
+      }
+      $('conectar-serie').onclick=()=>conectarSerie();
+      $('cerrar-serie').onclick=async()=>{$('cerrar-serie').disabled=true;await lector?.cancel();};
+      // ───────── Guía de montaje paso a paso y flasheo desde el navegador ─────────
+      const CLAVE_MONTAJE='smarthuerta:montaje-v2';
+      const leerLocal=(k,def)=>{try{return localStorage.getItem(k)??def;}catch{return def;}};
+      const guardarLocal=(k,val)=>{try{localStorage.setItem(k,val);}catch{/* sin almacenamiento */}};
+      const guia=$('guia'), lamina=$('guia-svg');
+      let montajeId=montajes[leerLocal(CLAVE_MONTAJE,'una')]?leerLocal(CLAVE_MONTAJE,'una'):'una';
+      let pasos=[], pasoGuia=0;
+      function elegirMontaje(id){
+        montajeId=id;guardarLocal(CLAVE_MONTAJE,id);
+        for(const b of guia.querySelectorAll('[data-montaje]'))b.setAttribute('aria-pressed',String(b.dataset.montaje===id));
+        texto('guia-resumen',montajes[id].resumen);
+        $('guia-esquema').href=`montaje-v1.svg?m=${id}`;
+        pasos=pasosDe(id);
+        lamina.innerHTML=esquemaMontaje({montaje:id,guiado:true});
+        $('guia-lista').replaceChildren(...pasos.map((p,i)=>{
+          const b=elem('button',{type:'button'},p.titulo);b.onclick=()=>irAPaso(i);
+          return elem('li',{},b);
+        }));
+        circuito.usar(id);
+        if(circuitoActivo){actualizarCircuito();for(const t of etiquetas){t.w=t.el.offsetWidth;t.h=t.el.offsetHeight;}}
+        irAPaso(Number(leerLocal(`${CLAVE_MONTAJE}:${id}`,'0'))||0);
+      }
+      function irAPaso(i){
+        pasoGuia=clamp(i,0,pasos.length-1);guardarLocal(`${CLAVE_MONTAJE}:${montajeId}`,String(pasoGuia));
+        const p=pasos[pasoGuia], {visibles,activa}=capasVisibles(montajeId,pasoGuia);
+        texto('guia-contador',`Paso ${pasoGuia+1} de ${pasos.length} · ${montajes[montajeId].nombre}`);
+        $('guia-progreso').max=pasos.length-1;$('guia-progreso').value=pasoGuia;
+        texto('guia-titulo',p.titulo);texto('guia-instruccion',p.instruccion);
+        const mostrar=new Set(visibles);
+        for(const g of lamina.querySelectorAll('[data-capa]')){
+          g.style.display=mostrar.has(g.dataset.capa)?'':'none';
+          g.classList.toggle('activa',g.dataset.capa===activa);
+        }
+        for(const g of lamina.querySelectorAll('[data-extremos]'))g.style.display=g.dataset.extremos===activa?'':'none';
+        lamina.dataset.foco=String(Boolean(activa));
+        $('guia-flasheo').hidden=!p.flasheo;$('guia-prueba').hidden=!p.prueba;
+        if(p.flasheo)comprobarFirmware();
+        $('guia-anterior').disabled=pasoGuia===0;
+        $('guia-siguiente').textContent=pasoGuia===pasos.length-1?'Terminar':'Siguiente →';
+        [...$('guia-lista').children].forEach((li,k)=>{if(k===pasoGuia)li.setAttribute('aria-current','step');else li.removeAttribute('aria-current');});
+      }
+      function abrirGuia(){
+        if(!guia.open)guia.showModal();
+        irAPaso(pasoGuia);$('guia-siguiente').focus();
+      }
+      for(const b of guia.querySelectorAll('[data-montaje]'))b.onclick=()=>elegirMontaje(b.dataset.montaje);
+      $('abrir-guia').onclick=abrirGuia;$('abrir-guia-esp').onclick=abrirGuia;
+      $('cerrar-guia').onclick=()=>guia.close();
+      $('guia-anterior').onclick=()=>irAPaso(pasoGuia-1);
+      $('guia-siguiente').onclick=()=>pasoGuia===pasos.length-1?guia.close():irAPaso(pasoGuia+1);
+      guia.addEventListener('keydown',e=>{
+        if(e.target.closest('input,select,textarea,summary,pre'))return;
+        if(e.key==='ArrowRight'){e.preventDefault();irAPaso(pasoGuia+1);}
+        else if(e.key==='ArrowLeft'){e.preventDefault();irAPaso(pasoGuia-1);}
+      });
+
+      // Flasheo con esptool-js: graba bootloader, tabla de particiones y aplicación compilados con ESP-IDF.
+      let firmwareListo=null, flasheando=false, puertoFlasheado=null;
+      async function comprobarFirmware(){
+        const webSerial='serial' in navigator;
+        try{
+          const r=await fetch('firmware/manifest.json',{cache:'no-store'});
+          const m=await r.json();
+          if(!r.ok)throw new Error(m.error??`HTTP ${r.status}`);
+          firmwareListo=m;
+          const kb=Math.round(m.partes.reduce((s,p)=>s+p.bytes,0)/1024);
+          texto('fw-info',`Firmware ESP-IDF compilado el ${new Date(m.compilado).toLocaleString('es-ES')} · ${kb} KB · ${m.ajustes.flash_mode}, ${m.ajustes.flash_freq}, ${m.ajustes.flash_size}.`
+            +(m.desactualizado?' ⚠ Hay cambios en main/ posteriores a la compilación: ejecuta idf.py build antes de flashear.':'')
+            +(webSerial?'':' Este navegador no admite Web Serial: usa Chrome o Edge de escritorio.'));
+        }catch(error){
+          firmwareListo=null;
+          texto('fw-info',`No hay firmware disponible (${error.message}). Usa los comandos de ESP-IDF de abajo.`);
+        }
+        $('fw-flashear').disabled=flasheando||!firmwareListo||!webSerial;
+      }
+      const registro=$('fw-log');
+      const anotarLog=(t,salto=true)=>{registro.hidden=false;registro.textContent+=t+(salto?'\n':'');registro.scrollTop=registro.scrollHeight;};
+      async function flashear(){
+        if(flasheando||!firmwareListo)return;
+        flasheando=true;$('fw-flashear').disabled=true;$('fw-datos').hidden=true;
+        registro.textContent='';const barra=$('fw-progreso');barra.hidden=false;barra.value=0;
+        let transporte=null;
+        try{
+          // Elegir el puerto primero: requestPort necesita el gesto del usuario.
+          const puertoSerie=await navigator.serial.requestPort({filters:FILTROS_USB});
+          if(lector){anotarLog('Cerrando la conexión de telemetría…');await lector.cancel();for(let k=0;k<40&&puerto;k++)await new Promise(r=>setTimeout(r,50));}
+          anotarLog('Descargando el firmware…');
+          const partes=await Promise.all(firmwareListo.partes.map(async p=>{
+            const r=await fetch(p.url,{cache:'no-store'});
+            if(!r.ok)throw new Error(`No se pudo descargar ${p.nombre} (HTTP ${r.status}).`);
+            const data=new Uint8Array(await r.arrayBuffer());
+            if(data.length!==p.bytes)throw new Error(`${p.nombre} llegó incompleto.`);
+            return {data,address:p.direccion};
+          }));
+          const esptool=await import('https://cdn.jsdelivr.net/npm/esptool-js@0.8.1/bundle.js');
+          transporte=new esptool.Transport(puertoSerie,false);
+          const loader=new esptool.ESPLoader({transport:transporte,baudrate:460800,
+            terminal:{clean(){},writeLine:t=>anotarLog(t),write:t=>anotarLog(t,false)}});
+          anotarLog('Conectando… (si no avanza, mantén pulsado BOOT)');
+          const chip=await loader.main();
+          if(!/^ESP32(?!-[SCHP])/.test(chip))throw new Error(`El chip detectado (${chip}) no es un ESP32 clásico.`);
+          const total=partes.reduce((s,p)=>s+p.data.length,0);
+          const previos=partes.map((_,i)=>partes.slice(0,i).reduce((s,p)=>s+p.data.length,0));
+          await loader.writeFlash({fileArray:partes,flashMode:'keep',flashFreq:'keep',flashSize:'keep',eraseAll:false,compress:true,
+            reportProgress:(i,escrito,tam)=>{barra.value=Math.round((previos[i]+partes[i].data.length*escrito/Math.max(1,tam))/total*100);}});
+          barra.value=100;
+          await loader.after('hard_reset');
+          await transporte.disconnect();transporte=null;
+          puertoFlasheado=puertoSerie;
+          anotarLog('✔ Firmware grabado y verificado. El ESP32 se ha reiniciado: la OLED debe mostrar SMARTHUERTA V1.');
+          $('fw-datos').hidden=false;
+        }catch(error){
+          anotarLog(error.name==='NotFoundError'?'No se eligió ningún puerto.':`✖ ${error.message}`);
+          if(error.name!=='NotFoundError')anotarLog('Revisa que el cable USB sea de datos, cierra otros monitores serie y mantén BOOT pulsado al conectar.');
+        }finally{
+          if(transporte){try{await transporte.disconnect();}catch{/* ya cerrado */}}
+          flasheando=false;$('fw-flashear').disabled=!firmwareListo;
+        }
+      }
+      $('fw-flashear').onclick=flashear;
+      const verDatos=()=>{guia.close();abrirCajon(true);elegirPestana($('t-esp'));if(!puerto)conectarSerie(puertoFlasheado);};
+      $('fw-datos').onclick=verDatos;$('fw-datos-prueba').onclick=verDatos;
+      elegirMontaje(montajeId);
+      // Hitos del montaje físico (localStorage).
+      const CLAVE_HITOS='smarthuerta:hitos-v1';
+      function leerHito(i){try{return localStorage.getItem(`${CLAVE_HITOS}:${i}`)==='1';}catch{return false;}}
+      function pintarAvance(){
+        const estados=sim.hitosFisicos.map((_,i)=>$('hitos').querySelectorAll('input')[i].checked);
+        const p=sim.porcentajeAvance(estados);
+        texto('avance',`${p} %`);$('barra-avance').value=p;
+      }
+      sim.hitosFisicos.forEach((nombre,i)=>{
+        const c=elem('input',{type:'checkbox',checked:leerHito(i)});
+        c.onchange=()=>{
+          try{localStorage.setItem(`${CLAVE_HITOS}:${i}`,c.checked?'1':'0');$('aviso-hitos').hidden=true;}
+          catch{$('aviso-hitos').textContent='No se pudo guardar el avance en este navegador.';$('aviso-hitos').hidden=false;}
+          pintarAvance();
+        };
+        $('hitos').append(elem('label',{class:'check'},c,nombre));
+      });
+      pintarAvance();pintarConsejosSerie();
+
+      // Tic de 1 s: telemetría, caducidad de la muestra del ESP32, cambio de hora real y OLED.
+      function tic(){
+        if(muestraEsp&&!espVigente()){
+          muestraEsp=null;texto('estado-serie',puerto?'Sin datos recientes del ESP32 (más de 8 s).':'Desconectado.');
+          pintarConsejosSerie();refrescar();
+        }
+        if(reloj.horaLocal()+':00'!==claveAhora)reconstruir();
+        actualizarTelemetria();
+        actualizarCircuito();
+      }
+      // Altura real de la línea de tiempo para que el HUD, el minimapa y el panel no la tapen.
+      const medirLinea=new ResizeObserver(([e])=>{
+        document.documentElement.style.setProperty('--linea',`${Math.ceil(e.target.offsetHeight)}px`);
+      });
+      medirLinea.observe($('linea'));
+      if(matchMedia('(max-width:900px),(max-height:560px)').matches)$('hud').open=false;
+      reconstruir(false);
+      document.querySelectorAll('#linea button,#hora,#noche').forEach(e=>{e.disabled=false;});
+      cargarTiempo();
+      function sensorDesde(e){
+        if(!miniEstructuras.visible||enTransicion)return null;
+        const r=canvas.getBoundingClientRect();
+        mouse.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);
+        ray.setFromCamera(mouse,camera);
+        return ray.intersectObjects(hitList,false)[0]?.object.userData.sensor??null;
+      }
+      function seleccionar(id){
+        selected=selected===id?null:id;
+        botonesSensor.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.sensor===selected)));
+        pintarSensor();
+      }
+      function pintarSensor(){
+        const id=hover??selected;
+        sensores.forEach(s=>{s.halo.visible=s.id===id;});
+        tip.hidden=!id||!telemetria;
+        if(tip.hidden)return;
+        const texto=id==='suelo'?'Humedad del suelo':'Temperatura interior';
+        tip.textContent=`${texto} · ${formato.format(telemetria[id==='suelo'?'suelo':'interior'])} ${id==='suelo'?'%':'°C'} · simulado`;
+      }
+      function ubicarSensor(){
+        if(tip.hidden||!medida)return;
+        const s=sensores.find(o=>o.id===(hover??selected));
+        s.cuerpo.getWorldPosition(proyectado).project(camera);
+        const visible=miniEstructuras.visible&&proyectado.z>=-1&&proyectado.z<=1&&Math.abs(proyectado.x)<.91&&Math.abs(proyectado.y)<.91;
+        const x=visible?clamp((proyectado.x+1)*medida.w/2+12,8,medida.w-235):8;
+        const y=visible?clamp((1-proyectado.y)*medida.h/2-30,68,medida.h-66):110;
+        tip.style.transform=`translate(${Math.max(8,x)}px,${y}px)`;
+      }
+      const abrirSensor=b=>{
+        b.disabled=false;b.setAttribute('aria-describedby','sensor-tip');
+        b.onclick=()=>seleccionar(b.dataset.sensor);
+        b.onfocus=()=>{hover=b.dataset.sensor;pintarSensor();};
+        b.onblur=()=>{hover=null;pintarSensor();};
+      };
+      botonesSensor.forEach(abrirSensor);
+      canvas.addEventListener('pointermove',e=>{
+        if(e.pointerType==='touch'||interactuando)return;
+        const id=sensorDesde(e);
+        if(hover!==id){hover=id;canvas.style.cursor=id?'help':'';pintarSensor();}
+      });
+      canvas.addEventListener('pointerleave',()=>{hover=null;pintarSensor();});
+      canvas.addEventListener('pointerdown',e=>{toca=[e.clientX,e.clientY];});
+      canvas.addEventListener('pointerup',e=>{
+        if(toca&&Math.hypot(e.clientX-toca[0],e.clientY-toca[1])<7){
+          const id=sensorDesde(e);
+          if(id||selected)seleccionar(id);
+        }
+        toca=null;
+      });
+      viewport.addEventListener('keydown',e=>{
+        if(e.key==='Escape'){hover=null;if(selected)seleccionar(selected);else pintarSensor();}
+      });
+      tip.style.left='0';tip.style.top='0';
+
+      function ajustar(){
+        const w=viewport.clientWidth, h=viewport.clientHeight;
+        if(!w||!h)return;
+        const pixel=Math.min(devicePixelRatio,CONFIG.dpr)*resolucion;
+        medida={w,h,pixel};
+        renderer.setPixelRatio(pixel);renderer.setSize(w,h,false);
+        compositor.setPixelRatio(pixel);compositor.setSize(w,h);
+        // Bloom a media resolución de la ya escalada: suficiente para un halo suave.
+        bloom.setSize(Math.round(w*pixel/2),Math.round(h*pixel/2));
+        fxaa.uniforms.resolution.value.set(1/(w*pixel),1/(h*pixel));
+        camera.aspect=w/h;
+        camera.fov=camera.aspect<1?51:42;
+        camera.updateProjectionMatrix();
+      }
+      const resize = new ResizeObserver(ajustar);resize.observe(viewport);ajustar();
+      function micro(dt){
+        const pausa=reduce.matches?0:dt;
+        const aire=actual.estado.ventilacion;
+        const objetivo=aire?.34:0;
+        let mueve=false;
+        for(const vent of ventanas){
+          const r=T.MathUtils.damp(vent.rotation.x,objetivo,2.2,reduce.matches?1:dt);
+          if(Math.abs(r-vent.rotation.x)>4e-4)mueve=true;
+          vent.rotation.x=r;
+        }
+        const zPuerta=T.MathUtils.damp(ventanas.puerta.position.z,vista==='interior'||vista==='circuito'?-2.13:0,4,reduce.matches?1:dt);
+        if(Math.abs(zPuerta-ventanas.puerta.position.z)>1e-3)mueve=true;
+        ventanas.puerta.position.z=zPuerta;
+        // Ventanas y puerta sí proyectan sombra: se recalcula sólo mientras se mueven (máx. 5 Hz).
+        if(mueve&&tiempo-ultimaSombra>.2){renderer.shadowMap.needsUpdate=true;ultimaSombra=tiempo;}
+        for(const [i,m] of ventiladores.entries())m.rotation.x+=pausa*(aire?7.2+i*.24:1.1);
+        for(const [i,s] of sensores.entries()){
+          s.l.emissiveIntensity=reduce.matches?2.4:2+1.2*Math.sin(tiempo*3.1+i);
+          s.glow.material.opacity=.075*s.l.emissiveIntensity;
+        }
+        for(const h of helices)h.rotation.y+=pausa*15.3;
+        anemometro.rotation.y+=pausa*(.6+viento*.12);
+        const u=(reduce.matches?.29:tiempo*.032)%1;
+        trayectoria.getPointAt(u,posDron); trayectoria.getTangentAt(u,rumbo); dron.position.copy(posDron);
+        dron.rotation.y=Math.atan2(rumbo.x,rumbo.z);
+        // Sombra de contacto desplazada hacia el noreste (sol al suroeste) y más difusa con la altura.
+        const k=posDron.y/42;
+        sombraDron.position.set(posDron.x+58*k,.03,posDron.z-48*k);sombraDron.rotation.y=dron.rotation.y;
+        sombraDron.scale.set(1.5+posDron.y*.06,1,1.3+posDron.y*.05);
+        if (reduce.matches || tiempo-ultimaPlanta<.048)return;
+        ultimaPlanta=tiempo;
+        const amplitud=.05+Math.min(.2,viento*.0045);
+        for(const {m,datos} of plantas){
+          datos.forEach(([x,y,z,sx,sy,sz,a],i)=>{
+            const oscila=Math.sin(tiempo*(1.6+viento*.025)+x*.53+z*.74)*amplitud;
+            auxiliar.position.set(x,y,z);
+            auxiliar.scale.set(sx,sy,sz);
+            auxiliar.rotation.set(oscila,a,oscila*.35);auxiliar.updateMatrix();m.setMatrixAt(i,auxiliar.matrix);
+          });
+          m.instanceMatrix.needsUpdate=true;
+        }
+        const {m,datos}=particulas;
+        datos.forEach(([x,,z,sx,sy,sz],i)=>{
+          const f=(tiempo*1.3+i*.219)%1;
+          auxiliar.position.set(x,.35+(1-f)*.20,z);
+          auxiliar.scale.set(sx,sy,sz);
+          auxiliar.rotation.set(0,0,0);auxiliar.updateMatrix();m.setMatrixAt(i,auxiliar.matrix);
+        });
+        m.instanceMatrix.needsUpdate=true;
+      }
+      let ultLod=null;
+      renderer.shadowMap.autoUpdate=false;
+      function render(){
+        const raw=clock.getDelta(), dt=Math.min(.075,raw);tiempo+=raw;
+        if(raw>0&&raw<2)frameMS+=(Math.min(95,raw*1000)-frameMS)*.06;
+        cinematica();
+        if(rotacion&&!enTransicion&&!interactuando&&tiempo>=pausaHasta){
+          pivotAnterior.fromArray(VISTAS[vista].t).applyAxisAngle(T.Object3D.DEFAULT_UP,sceneRoot.rotation.y);
+          const giro=CONFIG.rotacion*dt;
+          sceneRoot.rotation.y=(sceneRoot.rotation.y+giro)%(2*Math.PI);
+          if(vista==='interior'||vista==='circuito'){
+            camera.position.applyAxisAngle(T.Object3D.DEFAULT_UP,giro);
+            controls.target.applyAxisAngle(T.Object3D.DEFAULT_UP,giro);
+          }else{
+            pivotActual.fromArray(VISTAS[vista].t).applyAxisAngle(T.Object3D.DEFAULT_UP,sceneRoot.rotation.y);
+            deltaPivot.subVectors(pivotActual,pivotAnterior); controls.target.add(deltaPivot);camera.position.add(deltaPivot);
+          }
+        }
+        controls.update();
+        const detalle=camera.position.distanceTo(origen)<155;
+        if(detalle!==ultLod){
+          // Sólo cambia la visibilidad: alternar shadowMap.enabled forzaría recompilar shaders.
+          miniEstructuras.visible=detalle;
+          renderer.shadowMap.needsUpdate=true;
+          ultimaSombra=-1;
+          ultLod=detalle;
+        }
+        // Histéresis de 6 m para no alternar el material en el borde del umbral.
+        centroInv.set(GH[0],1.5,GH[1]).applyAxisAngle(T.Object3D.DEFAULT_UP,sceneRoot.rotation.y);
+        const distInv=camera.position.distanceTo(centroInv);
+        const cercano=vidrioCercano?distInv<CONFIG.vidrioTransmision+6:distInv<CONFIG.vidrioTransmision;
+        if(cercano!==vidrioCercano){
+          vidrioCercano=cercano;
+          for(const m of panelesVidrio)m.material=cercano?vidrio:vidrioLejano;
+        }
+        foco.visible=!intro||vista!=='pueblo';
+        glowMat.emissiveIntensity=vista==='pueblo'?3.6:vista==='ubicacion'?2.8:.58;
+        panelLed.emissiveIntensity=noche?3.2:2.6;
+        if(tiempo>=proximaMuestra){tic();proximaMuestra=tiempo+1;}
+        if(detalle){
+          particulas.m.visible=telemetria.riego;micro(dt);
+        }
+        // Escalado adaptativo por vista (objetivo 60 fps): si el fotograma medio supera ~18 ms
+        // durante 1,5 s, baja la resolución interna un 12 % (mín. 0,7) y lo recuerda para la vista.
+        // No altera la geometría: sólo abarata el relleno (vidrio con transmisión, bloom, FXAA).
+        if(!enTransicion&&tiempo>4&&frameMS>18.2){
+          if(!lento)lento=tiempo;
+          else if(tiempo-lento>1.5&&resolucion>.71){
+            resolucion=Math.max(.7,resolucion-.12);resPorVista[vista]=resolucion;ajustar();
+            lento=0;frameMS=16.7;
+          }
+        }else lento=0;
+        scene.updateMatrixWorld();
+        ubicarSensor();
+        ubicarEtiquetas();
+        compositor.render(dt);
+      }
+      if(reduce.matches)encuadrar('huerta',false);else iniciarIntro();
+      actualizarTelemetria();
+      canvas.addEventListener('webglcontextlost',event=>{
+        event.preventDefault();
+        renderer.setAnimationLoop(null);
+        $('carga').setAttribute('role','alert');
+        $('carga').textContent='Se perdió el contexto 3D. Vuelve a cargar para seguir explorando.';
+        $('carga').hidden=false;
+      });
+      window.addEventListener('pagehide',event=>{
+        if(event.persisted)return;
+        destruido=true;renderer.setAnimationLoop(null);controls.dispose();resize.disconnect();medirLinea.disconnect();
+        clearInterval(reproduccion);lector?.cancel().catch(()=>{});
+        reduce.removeEventListener('change',cambioMovimiento);
+        sceneRoot.traverse(o=>{if(o.isInstancedMesh)o.dispose();});
+        for(const r of recursos)r.dispose();
+        hdr.dispose();sol.shadow.dispose();bloom.dispose();output.dispose();fxaa.dispose();compositor.dispose();renderer.dispose();
+      });
+      // Precompila todos los programas (con todo visible) para que ni el LOD, ni la noche,
+      // ni el riego provoquen compilaciones a mitad de la animación.
+      const ocultos=[];
+      scene.traverse(o=>{if(!o.visible){ocultos.push(o);o.visible=true;}});
+      await renderer.compileAsync(scene,camera);
+      // Se dibuja directamente (no con render(), cuya lógica de LOD volvería a ocultar el detalle)
+      // para subir también geometrías y programas de sombra y transmisión antes del primer fotograma.
+      scene.updateMatrixWorld(); renderer.shadowMap.needsUpdate=true; compositor.render(0);
+      ocultos.forEach(o=>{o.visible=false;});
+      render();
+      clock.getDelta();
+      $('carga').hidden=true;
+      renderer.setAnimationLoop(render);
+    }
+  </script>
+</body>
+</html>
